@@ -1,0 +1,4 @@
+web-ext-artifacts/
+.amo-upload-uuid
+__pycache__/
+.DS_Store

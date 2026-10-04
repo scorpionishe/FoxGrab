@@ -1,0 +1,96 @@
+:root {
+  color-scheme: light dark;
+  --text: #1f1d24;
+  --muted: #6b6875;
+  --border: #d7d4de;
+  --card: #ffffff;
+  --accent: #6b4fbb;
+  --ok: #13865f;
+  --err: #c4302b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #ecebf0;
+    --muted: #a19eac;
+    --border: #45424d;
+    --card: #2b2a33;
+    --accent: #a98cff;
+    --ok: #4fd1a1;
+    --err: #ff7b72;
+  }
+}
+
+body {
+  margin: 0;
+  padding: 16px;
+  max-width: 560px;
+  font: 14px/1.45 -apple-system, system-ui, sans-serif;
+  color: var(--text);
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+}
+
+section + section { margin-top: 20px; }
+
+.modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.mode {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  cursor: pointer;
+}
+
+.mode:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.mode input { position: absolute; opacity: 0; pointer-events: none; }
+.mode img { width: 22px; height: 22px; flex: none; margin-top: 1px; }
+.mode b { display: block; font-weight: 600; }
+.mode small { color: var(--muted); font-size: 12px; }
+
+.dir { display: flex; gap: 8px; }
+
+.dir input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+
+.dir button {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.status { margin: 6px 0 0; min-height: 1.45em; font-size: 12px; color: var(--muted); }
+.status.ok { color: var(--ok); }
+.status.err { color: var(--err); }
+.host { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--border); }

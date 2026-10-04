@@ -1,0 +1,155 @@
+#!/opt/homebrew/bin/python3
+"""FoxGrab: помощник расширения Firefox (native messaging).
+
+Firefox общается с ним через stdin/stdout: 4 байта длины + JSON. Помощник
+запускает yt-dlp и шлёт обратно прогресс и путь к готовому файлу.
+"""
+import json
+import os
+import re
+import signal
+import struct
+import subprocess
+import sys
+import threading
+
+# Firefox запускает помощника с голым PATH: без brew yt-dlp не найдёт ffmpeg и deno.
+ENV = dict(os.environ, PATH='/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin')
+
+NAME = '%(title).200B.%(ext)s'  # обрезка по байтам: кириллица вдвое длиннее латиницы
+VIDEO_FORMAT = 'bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[ext=mp4]'
+HOTR = re.compile(r'mixcloud\.com/HOTR/hour-of-the-riff-episode-(\d+)', re.I)
+COOKIES = ['--cookies-from-browser', 'firefox']
+FILE_AFTER_MOVE = ['--print', 'after_move:FGFILE %(filepath)s']
+
+lock = threading.Lock()
+procs = set()
+
+
+def send(msg):
+    data = json.dumps(msg, ensure_ascii=False).encode()
+    with lock:
+        sys.stdout.buffer.write(struct.pack('=I', len(data)) + data)
+        sys.stdout.buffer.flush()
+
+
+def receive():
+    head = sys.stdin.buffer.read(4)
+    if len(head) < 4:
+        return None
+    return json.loads(sys.stdin.buffer.read(struct.unpack('=I', head)[0]))
+
+
+def resolve_dir(path):
+    path = os.path.abspath(os.path.expanduser(path or ''))
+    if not os.path.isdir(path):
+        raise ValueError(f'нет такой папки: {path}')
+    if not os.access(path, os.W_OK):
+        raise ValueError(f'нет прав на запись: {path}')
+    return path
+
+
+def mode_args(mode, url):
+    if mode == 'video':
+        return COOKIES + ['-f', VIDEO_FORMAT, '--merge-output-format', 'mp4', '-o', NAME] + FILE_AFTER_MOVE
+    if mode == 'mp3':
+        return COOKIES + ['-x', '--audio-format', 'mp3', '-o', NAME] + FILE_AFTER_MOVE
+    if mode == 'mixcloud':
+        episode = HOTR.search(url)
+        name = f'HOTR EP{episode[1]}.%(ext)s' if episode else NAME
+        return ['-x', '--audio-format', 'mp3', '--audio-quality', '0', '--embed-thumbnail',
+                '--embed-metadata', '-N', '8', '-o', name] + FILE_AFTER_MOVE
+    if mode == 'thumb':
+        # При --skip-download стадия after_move не наступает, путь обложки печатаем после ролика.
+        return COOKIES + ['--skip-download', '--write-thumbnail', '--convert-thumbnails', 'jpg', '-o', NAME,
+                          '--print', 'after_video:FGFILE %(thumbnails.-1.filepath)s']
+    raise ValueError(f'неизвестный режим: {mode}')
+
+
+def explain(lines, code):
+    errors = [l for l in lines if l.startswith('ERROR:')]
+    text = (errors or [l for l in lines if l.strip()] or [f'yt-dlp завершился с кодом {code}'])[-1]
+    text = re.sub(r'^ERROR:\s*(\[[^\]]+\]\s*[\w-]+:\s*)?', '', text.strip())
+    return text[:300]
+
+
+def watch(job, proc):
+    errors = []
+    reader = threading.Thread(target=lambda: errors.extend(proc.stderr), daemon=True)
+    reader.start()
+    file, last = None, -1
+    for line in proc.stdout:
+        if line.startswith('FGPCT'):
+            try:
+                pct = int(float(line.split()[1].rstrip('%')))
+            except (IndexError, ValueError):
+                continue
+            if pct != last:
+                last = pct
+                send({'event': 'progress', 'job': job, 'pct': pct})
+        elif line.startswith('FGFILE '):
+            file = line[7:].rstrip('\n')
+    proc.wait()
+    reader.join()
+    procs.discard(proc)
+    if proc.returncode == 0 and file and os.path.exists(file):
+        send({'event': 'done', 'job': job, 'file': file})
+    elif proc.returncode == 0:
+        send({'event': 'error', 'job': job, 'error': 'yt-dlp ничего не сохранил'})
+    else:
+        send({'event': 'error', 'job': job, 'error': explain(errors, proc.returncode)})
+
+
+def download(msg):
+    outdir = resolve_dir(msg.get('dir'))
+    url = msg['url']
+    args = ['yt-dlp', '--no-playlist', '--newline', '--progress',
+            '--progress-template', 'download:FGPCT %(progress._percent_str)s',
+            '-P', outdir, *mode_args(msg.get('mode'), url), '--', url]
+    try:
+        proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                env=ENV, text=True, start_new_session=True)
+    except FileNotFoundError:
+        raise ValueError('не найден yt-dlp: brew install yt-dlp')
+    procs.add(proc)
+    threading.Thread(target=watch, args=(msg['job'], proc), daemon=True).start()
+    return {}
+
+
+def handle(msg):
+    cmd = msg.get('cmd')
+    try:
+        if cmd == 'ping':
+            out = subprocess.run(['yt-dlp', '--version'], capture_output=True, text=True, env=ENV)
+            result = {'ytdlp': out.stdout.strip() or 'не найден'}
+        elif cmd == 'check_dir':
+            result = {'path': resolve_dir(msg.get('dir'))}
+        elif cmd == 'download':
+            result = download(msg)
+        elif cmd == 'open':
+            subprocess.run(['open', resolve_dir(msg.get('dir'))], check=True)
+            result = {}
+        elif cmd == 'reveal':
+            subprocess.run(['open', '-R', msg['path']], check=True)
+            result = {}
+        else:
+            raise ValueError(f'неизвестная команда: {cmd}')
+        send({'reply': msg.get('reqId'), 'ok': True, **result})
+    except Exception as e:
+        send({'reply': msg.get('reqId'), 'ok': False, 'error': str(e)})
+
+
+def main():
+    while (msg := receive()) is not None:
+        handle(msg)
+    # Firefox закрыл порт (выход из браузера, перезагрузка расширения): останавливаем
+    # загрузки вместе с ffmpeg. Недокачанное остаётся в .part, yt-dlp докачает при повторе.
+    for proc in list(procs):
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+
+
+if __name__ == '__main__':
+    main()
