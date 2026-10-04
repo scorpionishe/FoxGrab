@@ -22,13 +22,14 @@
 ## Установка на новом маке
 
 1. `brew install python yt-dlp ffmpeg deno`
-2. `./install.sh` — регистрирует помощника в `~/Library/Application Support/Mozilla/NativeMessagingHosts/foxgrab.json`.
-3. Открыть подписанный `web-ext-artifacts/foxgrab-<версия>.xpi` в Firefox и подтвердить установку.
+2. `gh repo clone scorpionishe/FoxGrab ~/Git/FoxGrab && ~/Git/FoxGrab/install.sh` — помощник регистрируется в `~/Library/Application Support/Mozilla/NativeMessagingHosts/foxgrab.json`.
+3. `gh release download -R scorpionishe/FoxGrab -p '*.xpi' -D ~/Downloads` — подписанный xpi из последнего релиза (в git его нет, а одну версию AMO дважды не подписывает); открыть его в Firefox и подтвердить установку.
 
 ## Обновление
 
 1. Поднять `version` в `extension/manifest.json` (addons.mozilla.org не подписывает одну версию дважды).
 2. `./sign.sh` — lint и подпись в скрытом канале (unlisted); ключи AMO берутся из `WEB_EXT_API_KEY` / `WEB_EXT_API_SECRET` (`~/.zshrc.local`).
-3. Установить новый `.xpi` поверх старого.
+3. Закоммитить, `git push`, выложить релиз: `gh release create v<версия> web-ext-artifacts/foxgrab-<версия>.xpi --title "FoxGrab <версия>" --notes "..."`.
+4. Установить новый `.xpi` поверх старого на каждом маке.
 
 Правки помощника подхватываются сразу: Firefox запускает его заново на каждое подключение.
