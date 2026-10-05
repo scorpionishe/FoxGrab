@@ -21,10 +21,11 @@ const iconPath = mode => `icons/${mode}.svg`;
 
 const isPage = (url = '') => /^https?:\/\//.test(url);
 
-// Режим для страницы: режим её сайта (Mixcloud), иначе выбранный в настройках.
-function modeFor(url = '', chosen) {
-  return Object.keys(MODES).find(key => MODES[key].site?.test(url)) || chosen;
-}
+// Режим сайта страницы (Mixcloud) или undefined.
+const siteMode = (url = '') => Object.keys(MODES).find(key => MODES[key].site?.test(url));
+
+// Режим для страницы: режим её сайта, иначе выбранный в настройках.
+const modeFor = (url, chosen) => siteMode(url) || chosen;
 
 async function getSettings() {
   const stored = await browser.storage.local.get(Object.keys(DEFAULTS));

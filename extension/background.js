@@ -6,7 +6,15 @@ let port = null;
 let seq = 0;
 let idleTimer = null;
 const pending = new Map(); // reqId → {resolve, reject}
-const jobs = new Map(); // id → {url, mode, title, pct, tabId}
+const jobs = new Map(); // id → {url, mode, title, pct, tabId, started}
+
+// Диагностика: строки уходят в журнал помощника (~/Library/Logs/FoxGrab/host.log)
+// вместе с ближайшей командой — так видно сбои, которые случились до или без помощника.
+const trace = [];
+function log(text) {
+  trace.push(`${new Date().toISOString()} ${text}`);
+  if (trace.length > 50) trace.shift();
+}
 
 const OTHERS_COLOR = '#6b6875'; // бейдж "↓N" на вкладках без своих загрузок
 
@@ -18,15 +26,21 @@ function hostError(error) {
 
 function connect() {
   if (port) return port;
+  log('новый порт');
   port = browser.runtime.connectNative(HOST);
   port.onMessage.addListener(onHostMessage);
   port.onDisconnect.addListener(p => {
     port = null;
     const reason = hostError(p.error);
+    log(`порт закрыт: ${p.error?.message ?? 'без ошибки'}; загрузок ${jobs.size}, запросов ${pending.size}`);
     for (const {reject} of pending.values()) reject(new Error(reason));
     pending.clear();
-    for (const job of jobs.values()) notify('Не скачалось', `${job.title}\n${reason}`);
-    jobs.clear();
+    // Принятые помощником загрузки остановлены вместе с ним; непринятые разберёт startDownload.
+    for (const [id, job] of jobs) {
+      if (!job.started) continue;
+      jobs.delete(id);
+      notify('Не скачалось', `${job.title}\n${reason}`);
+    }
     refresh();
   });
   return port;
@@ -37,7 +51,7 @@ function request(cmd, data = {}) {
   const reqId = ++seq;
   return new Promise((resolve, reject) => {
     pending.set(reqId, {resolve, reject});
-    connect().postMessage({...data, cmd, reqId});
+    connect().postMessage({...data, cmd, reqId, trace: trace.splice(0)});
   });
 }
 
@@ -161,16 +175,25 @@ async function startDownload(tab) {
   }
   const id = crypto.randomUUID();
   const title = cleanTitle(tab.title) || url;
-  jobs.set(id, {url, mode, title, pct: null, tabId: tab.id});
+  jobs.set(id, {url, mode, title, pct: null, tabId: tab.id, started: false});
+  log(`клик: ${mode} ${url} → ${id}`);
   refresh();
-  try {
-    await request('download', {job: id, mode, url, dir});
-  } catch (e) {
-    // Если порт упал, onDisconnect уже убрал задачу и показал уведомление.
-    if (!jobs.delete(id)) return;
-    refresh();
-    notify('Не запустилось', `${title}\n${e.message}`);
-    scheduleIdle();
+  // Порт может упасть до ответа помощника (тогда задача им не принята) — один раз пробуем на новом порту.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await request('download', {job: id, mode, url, dir});
+      const job = jobs.get(id);
+      if (job) job.started = true;
+      return;
+    } catch (e) {
+      log(`${id}: попытка ${attempt} не удалась: ${e.message}`);
+      if (attempt < 2 && !port && jobs.has(id)) continue;
+      if (!jobs.delete(id)) return;
+      refresh();
+      notify('Не запустилось', `${title}\n${e.message}`);
+      scheduleIdle();
+      return;
+    }
   }
 }
 
@@ -182,17 +205,30 @@ async function syncMenus() {
 }
 
 // Меню по правому клику на кнопке: быстрая смена режима и папка.
-// Режимы сайтов (Mixcloud) включаются сами, в меню их нет.
+// На сайте со своим режимом (Mixcloud) вместо выбора — его режим, выбрать другой там нельзя.
 async function buildMenus() {
   await browser.menus.removeAll();
   const {mode} = await getSettings();
+  // Пункт сайта — флажок, а не радио: соседние радио Firefox считает одной группой
+  // и отметка сайта сняла бы отметку выбранного режима.
   for (const [key, m] of Object.entries(MODES)) {
-    if (m.site) continue;
-    browser.menus.create({id: `mode:${key}`, type: 'radio', title: m.title, checked: key === mode, contexts: ['action']});
+    const item = m.site
+      ? {id: `site:${key}`, type: 'checkbox', title: `${m.title} — режим этого сайта`, checked: true, enabled: false, visible: false}
+      : {id: `mode:${key}`, type: 'radio', title: m.title, checked: key === mode};
+    browser.menus.create({...item, contexts: ['action']});
   }
   browser.menus.create({id: 'sep', type: 'separator', contexts: ['action']});
   browser.menus.create({id: 'open-dir', title: 'Открыть папку', contexts: ['action']});
 }
+
+browser.menus.onShown.addListener(async (info, tab) => {
+  if (!info.contexts.includes('action')) return;
+  const site = siteMode(tab?.url);
+  await Promise.all(Object.entries(MODES).map(([key, m]) => m.site
+    ? browser.menus.update(`site:${key}`, {visible: key === site})
+    : browser.menus.update(`mode:${key}`, {visible: !site})));
+  browser.menus.refresh();
+});
 
 function init() {
   buildMenus();
