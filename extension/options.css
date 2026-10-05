@@ -62,6 +62,8 @@ section + section { margin-top: 20px; }
   box-shadow: 0 0 0 1px var(--accent);
 }
 
+.mode.auto { cursor: default; border-style: dashed; }
+
 .mode input { position: absolute; opacity: 0; pointer-events: none; }
 .mode img { width: 22px; height: 22px; flex: none; margin-top: 1px; }
 .mode b { display: block; font-weight: 600; }

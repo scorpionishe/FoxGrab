@@ -2,20 +2,34 @@
 
 const HOST = 'foxgrab';
 
+// site — режим своего сайта: включается сам на его страницах и вручную не выбирается.
 const MODES = {
   video: {title: 'Видео', hint: 'mp4 до 1080p', color: '#e5322d'},
   mp3: {title: 'MP3', hint: 'звук ролика в mp3', color: '#e88400'},
-  mixcloud: {title: 'Mixcloud', hint: 'mp3 лучшего качества с обложкой, HOTR → "HOTR EP<номер>"', color: '#6363ff'},
   thumb: {title: 'Обложка', hint: 'превью ролика в jpg', color: '#13a07e'},
+  mixcloud: {
+    title: 'Mixcloud',
+    hint: 'включается сам на mixcloud.com: mp3 лучшего качества с обложкой, HOTR → "HOTR EP<номер>"',
+    color: '#6363ff',
+    site: /^https?:\/\/([\w-]+\.)?mixcloud\.com\//i,
+  },
 };
 
 const DEFAULTS = {mode: 'video', dir: '~/Desktop'};
 
 const iconPath = mode => `icons/${mode}.svg`;
 
+const isPage = (url = '') => /^https?:\/\//.test(url);
+
+// Режим для страницы: режим её сайта (Mixcloud), иначе выбранный в настройках.
+function modeFor(url = '', chosen) {
+  return Object.keys(MODES).find(key => MODES[key].site?.test(url)) || chosen;
+}
+
 async function getSettings() {
   const stored = await browser.storage.local.get(Object.keys(DEFAULTS));
   const settings = {...DEFAULTS, ...stored};
-  if (!MODES[settings.mode]) settings.mode = DEFAULTS.mode;
+  // Mixcloud до 1.0.2 выбирался вручную: такой сохранённый режим сбрасываем.
+  if (!MODES[settings.mode] || MODES[settings.mode].site) settings.mode = DEFAULTS.mode;
   return settings;
 }
