@@ -5,6 +5,7 @@ Firefox общается с ним через stdin/stdout: 4 байта дли�
 запускает yt-dlp и шлёт обратно прогресс и путь к готовому файлу.
 """
 import json
+import logging
 import os
 import re
 import signal
@@ -12,9 +13,21 @@ import struct
 import subprocess
 import sys
 import threading
+import time
+from logging.handlers import RotatingFileHandler
 
 # Firefox запускает помощника с голым PATH: без brew yt-dlp не найдёт ffmpeg и deno.
 ENV = dict(os.environ, PATH='/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin')
+
+# Журнал для разбора сбоев: команды, запуски и завершения yt-dlp, строки диагностики расширения.
+LOG_DIR = os.path.expanduser('~/Library/Logs/FoxGrab')
+os.makedirs(LOG_DIR, exist_ok=True)
+log = logging.getLogger('foxgrab')
+_handler = RotatingFileHandler(os.path.join(LOG_DIR, 'host.log'), maxBytes=1_000_000, backupCount=1, encoding='utf-8')
+_handler.setFormatter(logging.Formatter('%(asctime)s [%(process)d] %(message)s'))
+log.addHandler(_handler)
+log.setLevel(logging.INFO)
+threading.excepthook = lambda a: log.error('поток упал', exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
 
 NAME = '%(title).200B.%(ext)s'  # обрезка по байтам: кириллица вдвое длиннее латиницы
 VIDEO_FORMAT = 'bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[ext=mp4]'
@@ -74,6 +87,7 @@ def explain(lines, code):
 
 
 def watch(job, proc):
+    started = time.monotonic()
     errors = []
     reader = threading.Thread(target=lambda: errors.extend(proc.stderr), daemon=True)
     reader.start()
@@ -92,11 +106,15 @@ def watch(job, proc):
     proc.wait()
     reader.join()
     procs.discard(proc)
+    took = time.monotonic() - started
     if proc.returncode == 0 and file and os.path.exists(file):
+        log.info('%s: готово за %.0f с: %s', job, took, file)
         send({'event': 'done', 'job': job, 'file': file})
     elif proc.returncode == 0:
+        log.info('%s: yt-dlp ничего не сохранил (%.0f с)', job, took)
         send({'event': 'error', 'job': job, 'error': 'yt-dlp ничего не сохранил'})
     else:
+        log.info('%s: yt-dlp завершился с кодом %s за %.0f с: %s', job, proc.returncode, took, explain(errors, proc.returncode))
         send({'event': 'error', 'job': job, 'error': explain(errors, proc.returncode)})
 
 
@@ -112,12 +130,17 @@ def download(msg):
     except FileNotFoundError:
         raise ValueError('не найден yt-dlp: brew install yt-dlp')
     procs.add(proc)
+    log.info('%s: %s %s → yt-dlp %d', msg['job'], msg.get('mode'), url, proc.pid)
     threading.Thread(target=watch, args=(msg['job'], proc), daemon=True).start()
     return {}
 
 
 def handle(msg):
     cmd = msg.get('cmd')
+    for line in msg.get('trace') or []:
+        log.info('расширение: %s', line)
+    if cmd != 'download':
+        log.info('команда %s', cmd)
     try:
         if cmd == 'ping':
             out = subprocess.run(['yt-dlp', '--version'], capture_output=True, text=True, env=ENV)
@@ -136,19 +159,27 @@ def handle(msg):
             raise ValueError(f'неизвестная команда: {cmd}')
         send({'reply': msg.get('reqId'), 'ok': True, **result})
     except Exception as e:
+        log.info('команда %s: ошибка: %s', cmd, e)
         send({'reply': msg.get('reqId'), 'ok': False, 'error': str(e)})
 
 
 def main():
-    while (msg := receive()) is not None:
-        handle(msg)
-    # Firefox закрыл порт (выход из браузера, перезагрузка расширения): останавливаем
-    # загрузки вместе с ffmpeg. Недокачанное остаётся в .part, yt-dlp докачает при повторе.
-    for proc in list(procs):
-        try:
-            os.killpg(proc.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
+    log.info('старт')
+    try:
+        while (msg := receive()) is not None:
+            handle(msg)
+        log.info('Firefox закрыл порт, идущих загрузок: %d', len(procs))
+    except BaseException:
+        log.exception('помощник упал, идущих загрузок: %d', len(procs))
+        raise
+    finally:
+        # Порт закрыт (выход из браузера, перезагрузка расширения) или помощник упал: останавливаем
+        # загрузки вместе с ffmpeg. Недокачанное остаётся в .part, yt-dlp докачает при повторе.
+        for proc in list(procs):
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
 
 
 if __name__ == '__main__':

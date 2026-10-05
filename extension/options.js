@@ -10,8 +10,10 @@ function renderModes(current) {
   const list = $('#modes');
   for (const [key, m] of Object.entries(MODES)) {
     const label = document.createElement('label');
-    label.className = 'mode';
-    const input = Object.assign(document.createElement('input'), {type: 'radio', name: 'mode', value: key, checked: key === current});
+    label.className = m.site ? 'mode auto' : 'mode';
+    const input = Object.assign(document.createElement('input'), {
+      type: 'radio', name: 'mode', value: key, checked: key === current, disabled: Boolean(m.site),
+    });
     input.addEventListener('change', () => browser.storage.local.set({mode: key}));
     const icon = Object.assign(document.createElement('img'), {src: iconPath(key), alt: ''});
     const text = document.createElement('span');

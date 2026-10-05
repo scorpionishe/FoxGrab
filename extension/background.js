@@ -6,7 +6,17 @@ let port = null;
 let seq = 0;
 let idleTimer = null;
 const pending = new Map(); // reqId → {resolve, reject}
-const jobs = new Map(); // id → {url, mode, title, pct}
+const jobs = new Map(); // id → {url, mode, title, pct, tabId, started}
+
+// Диагностика: строки уходят в журнал помощника (~/Library/Logs/FoxGrab/host.log)
+// вместе с ближайшей командой — так видно сбои, которые случились до или без помощника.
+const trace = [];
+function log(text) {
+  trace.push(`${new Date().toISOString()} ${text}`);
+  if (trace.length > 50) trace.shift();
+}
+
+const OTHERS_COLOR = '#6b6875'; // бейдж "↓N" на вкладках без своих загрузок
 
 function hostError(error) {
   if (!error) return 'помощник завершился';
@@ -16,16 +26,22 @@ function hostError(error) {
 
 function connect() {
   if (port) return port;
+  log('новый порт');
   port = browser.runtime.connectNative(HOST);
   port.onMessage.addListener(onHostMessage);
   port.onDisconnect.addListener(p => {
     port = null;
     const reason = hostError(p.error);
+    log(`порт закрыт: ${p.error?.message ?? 'без ошибки'}; загрузок ${jobs.size}, запросов ${pending.size}`);
     for (const {reject} of pending.values()) reject(new Error(reason));
     pending.clear();
-    for (const job of jobs.values()) notify('Не скачалось', `${job.title}\n${reason}`);
-    jobs.clear();
-    updateBadge();
+    // Принятые помощником загрузки остановлены вместе с ним; непринятые разберёт startDownload.
+    for (const [id, job] of jobs) {
+      if (!job.started) continue;
+      jobs.delete(id);
+      notify('Не скачалось', `${job.title}\n${reason}`);
+    }
+    refresh();
   });
   return port;
 }
@@ -35,7 +51,7 @@ function request(cmd, data = {}) {
   const reqId = ++seq;
   return new Promise((resolve, reject) => {
     pending.set(reqId, {resolve, reject});
-    connect().postMessage({...data, cmd, reqId});
+    connect().postMessage({...data, cmd, reqId, trace: trace.splice(0)});
   });
 }
 
@@ -70,25 +86,67 @@ function onJobEvent({event, job: id, pct, file, error}) {
     if (event === 'done') notify('Скачано', file.split('/').pop(), `reveal:${file}`);
     else notify('Не скачалось', `${job.title}\n${error}`);
   }
-  updateBadge();
+  refresh();
 }
 
-// В бейдж влезает 2 символа: прогресс без "%" и не больше 99
-// (100% yt-dlp отдаёт до склейки и конвертации, задача ещё идёт).
-function updateBadge() {
-  const list = [...jobs.values()];
+// Кнопка показывает активную вкладку каждого окна. Значения ставим на окно, а не на вкладку:
+// значения вкладки Firefox сбрасывает при переходе на другую страницу.
+// Пересчёты идут по одному, а пришедшие за время пересчёта сливаются в один следующий.
+let refreshing = null;
+let refreshAgain = false;
+
+function refresh() {
+  if (refreshing) {
+    refreshAgain = true;
+    return;
+  }
+  refreshing = refreshWindows()
+    .catch(e => console.error('FoxGrab: кнопка не обновилась', e))
+    .finally(() => {
+      refreshing = null;
+      if (refreshAgain) {
+        refreshAgain = false;
+        refresh();
+      }
+    });
+}
+
+async function refreshWindows() {
+  const settings = await getSettings();
+  const tabs = await browser.tabs.query({active: true});
+  await Promise.all(tabs.map(tab => showTab(tab, settings)));
+}
+
+const progress = job => job.pct == null ? '…' : `${job.pct}%`;
+
+// Бейдж: прогресс загрузки, начатой на этой вкладке (2 символа: без "%" и не больше 99 —
+// 100% yt-dlp отдаёт до склейки и конвертации), на других вкладках — "↓<число загрузок>".
+// Подсказка: режим и папка, ниже — полный прогресс всех загрузок, свои сверху.
+async function showTab(tab, {mode: chosen, dir}) {
+  const {id: tabId, windowId, url} = tab;
+  const own = [...jobs.values()].filter(job => job.tabId === tabId);
+  const others = [...jobs.values()].filter(job => job.tabId !== tabId);
+  const mode = modeFor(url, chosen);
+
   let text = '';
-  if (list.length === 1) text = list[0].pct == null ? '…' : String(Math.min(list[0].pct, 99));
-  else if (list.length > 1) text = String(list.length);
-  browser.action.setBadgeText({text});
-  updateTitle();
-}
+  let color = OTHERS_COLOR;
+  if (own.length) {
+    const last = own.at(-1);
+    text = last.pct == null ? '…' : String(Math.min(last.pct, 99));
+    color = MODES[last.mode].color;
+  } else if (others.length) {
+    text = `↓${others.length}`;
+  }
 
-// Подсказка кнопки: режим и папка, ниже — полный прогресс каждой загрузки.
-async function updateTitle() {
-  const {mode, dir} = await getSettings();
-  const lines = [...jobs.values()].map(job => `${job.pct == null ? '…' : `${job.pct}%`} · ${job.title}`);
-  browser.action.setTitle({title: [`FoxGrab: ${MODES[mode].title} → ${dir}`, ...lines].join('\n')});
+  const head = isPage(url) ? `FoxGrab: ${MODES[mode].title} → ${dir}` : 'FoxGrab: на этой странице нечего скачивать';
+  const lines = [...own, ...others].map(job => `${progress(job)} · ${job.title}`);
+  await Promise.all([
+    browser.action.setIcon({windowId, path: iconPath(mode)}),
+    browser.action.setBadgeText({windowId, text}),
+    browser.action.setBadgeBackgroundColor({windowId, color}),
+    browser.action.setTitle({windowId, title: [head, ...lines].join('\n')}),
+    isPage(url) ? browser.action.enable(tabId) : browser.action.disable(tabId),
+  ]);
 }
 
 function notify(title, message, id) {
@@ -102,12 +160,13 @@ function cleanTitle(title = '') {
 }
 
 async function startDownload(tab) {
-  const {mode, dir} = await getSettings();
+  const {mode: chosen, dir} = await getSettings();
   const url = tab.url || '';
-  if (!/^https?:\/\//.test(url)) {
+  if (!isPage(url)) {
     notify('Нечего скачивать', 'На этой вкладке нет страницы с видео или звуком.');
     return;
   }
+  const mode = modeFor(url, chosen);
   for (const job of jobs.values()) {
     if (job.url === url && job.mode === mode) {
       notify('Уже скачивается', job.title);
@@ -116,53 +175,80 @@ async function startDownload(tab) {
   }
   const id = crypto.randomUUID();
   const title = cleanTitle(tab.title) || url;
-  jobs.set(id, {url, mode, title, pct: null});
-  updateBadge();
-  try {
-    await request('download', {job: id, mode, url, dir});
-  } catch (e) {
-    // Если порт упал, onDisconnect уже убрал задачу и показал уведомление.
-    if (!jobs.delete(id)) return;
-    updateBadge();
-    notify('Не запустилось', `${title}\n${e.message}`);
-    scheduleIdle();
+  jobs.set(id, {url, mode, title, pct: null, tabId: tab.id, started: false});
+  log(`клик: ${mode} ${url} → ${id}`);
+  refresh();
+  // Порт может упасть до ответа помощника (тогда задача им не принята) — один раз пробуем на новом порту.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await request('download', {job: id, mode, url, dir});
+      const job = jobs.get(id);
+      if (job) job.started = true;
+      return;
+    } catch (e) {
+      log(`${id}: попытка ${attempt} не удалась: ${e.message}`);
+      if (attempt < 2 && !port && jobs.has(id)) continue;
+      if (!jobs.delete(id)) return;
+      refresh();
+      notify('Не запустилось', `${title}\n${e.message}`);
+      scheduleIdle();
+      return;
+    }
   }
 }
 
-async function applyMode() {
+async function syncMenus() {
   const {mode} = await getSettings();
-  const m = MODES[mode];
-  browser.action.setIcon({path: iconPath(mode)});
-  updateTitle();
-  browser.action.setBadgeBackgroundColor({color: m.color});
-  browser.action.setBadgeTextColor({color: '#ffffff'});
-  for (const key of Object.keys(MODES)) {
-    browser.menus.update(`mode:${key}`, {checked: key === mode}).catch(() => {});
+  for (const [key, m] of Object.entries(MODES)) {
+    if (!m.site) browser.menus.update(`mode:${key}`, {checked: key === mode}).catch(() => {});
   }
 }
 
 // Меню по правому клику на кнопке: быстрая смена режима и папка.
+// На сайте со своим режимом (Mixcloud) вместо выбора — его режим, выбрать другой там нельзя.
 async function buildMenus() {
   await browser.menus.removeAll();
   const {mode} = await getSettings();
+  // Пункт сайта — флажок, а не радио: соседние радио Firefox считает одной группой
+  // и отметка сайта сняла бы отметку выбранного режима.
   for (const [key, m] of Object.entries(MODES)) {
-    browser.menus.create({id: `mode:${key}`, type: 'radio', title: m.title, checked: key === mode, contexts: ['action']});
+    const item = m.site
+      ? {id: `site:${key}`, type: 'checkbox', title: `${m.title} — режим этого сайта`, checked: true, enabled: false, visible: false}
+      : {id: `mode:${key}`, type: 'radio', title: m.title, checked: key === mode};
+    browser.menus.create({...item, contexts: ['action']});
   }
   browser.menus.create({id: 'sep', type: 'separator', contexts: ['action']});
   browser.menus.create({id: 'open-dir', title: 'Открыть папку', contexts: ['action']});
 }
 
+browser.menus.onShown.addListener(async (info, tab) => {
+  if (!info.contexts.includes('action')) return;
+  const site = siteMode(tab?.url);
+  await Promise.all(Object.entries(MODES).map(([key, m]) => m.site
+    ? browser.menus.update(`site:${key}`, {visible: key === site})
+    : browser.menus.update(`mode:${key}`, {visible: !site})));
+  browser.menus.refresh();
+});
+
 function init() {
   buildMenus();
-  applyMode();
+  browser.action.setBadgeTextColor({color: '#ffffff'});
+  refresh();
 }
 
 browser.runtime.onInstalled.addListener(init);
 browser.runtime.onStartup.addListener(init);
 
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local') applyMode();
+  if (area !== 'local') return;
+  syncMenus();
+  refresh();
 });
+
+browser.tabs.onActivated.addListener(refresh);
+browser.tabs.onUpdated.addListener((tabId, changes, tab) => {
+  if (tab.active) refresh();
+}, {properties: ['url', 'status']});
 
 browser.action.onClicked.addListener(startDownload);
 
