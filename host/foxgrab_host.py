@@ -30,11 +30,17 @@ log.setLevel(logging.INFO)
 threading.excepthook = lambda a: log.error('поток упал', exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
 
 NAME = '%(title).200B.%(ext)s'  # обрезка по байтам: кириллица вдвое длиннее латиницы
-# Сначала H.264 (avc1): AV1, который YouTube отдаёт в mp4 всё чаще, QuickTime на маках до M3 не играет.
-# Нет H.264 до 1080p — любой mp4, как раньше.
-VIDEO_FORMAT = 'bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[ext=mp4]'
+# Сначала H.264 (avc1) до 1080p: AV1, который YouTube отдаёт в mp4 всё чаще, QuickTime на маках до M3 не играет.
+# Порядок: раздельные дорожки по https (H.264, затем любой mp4), потом готовый H.264 одним файлом
+# (HLS от web_safari, если раздельных нет), в конце любой mp4.
+VIDEO_FORMAT = ('bv[height<=1080][vcodec^=avc1][protocol=https]+ba[ext=m4a]'
+                '/bv[height<=1080][ext=mp4][protocol=https]+ba[ext=m4a]'
+                '/b[height<=1080][vcodec^=avc1]/b[ext=mp4]')
 HOTR = re.compile(r'mixcloud\.com/HOTR/hour-of-the-riff-episode-(\d+)', re.I)
-COOKIES = ['--cookies-from-browser', 'firefox']
+# YouTube: куки Firefox, как в букмарклетах. Клиент web_safari в дополнение к стандартным: части роликов
+# YouTube отдаёт стандартным клиентам только 360p (остальное — потоком SABR, который yt-dlp не качает),
+# а web_safari — HLS до 1080p. HLS качается фрагментами, -N 8 — по 8 параллельно.
+YOUTUBE = ['--cookies-from-browser', 'firefox', '--extractor-args', 'youtube:player_client=default,web_safari', '-N', '8']
 FILE_AFTER_MOVE = ['--print', 'after_move:FGFILE %(filepath)s']
 
 lock = threading.Lock()
@@ -66,9 +72,9 @@ def resolve_dir(path):
 
 def mode_args(mode, url):
     if mode == 'video':
-        return COOKIES + ['-f', VIDEO_FORMAT, '--merge-output-format', 'mp4', '-o', NAME] + FILE_AFTER_MOVE
+        return YOUTUBE + ['-f', VIDEO_FORMAT, '--merge-output-format', 'mp4', '-o', NAME] + FILE_AFTER_MOVE
     if mode == 'mp3':
-        return COOKIES + ['-x', '--audio-format', 'mp3', '-o', NAME] + FILE_AFTER_MOVE
+        return YOUTUBE + ['-x', '--audio-format', 'mp3', '-o', NAME] + FILE_AFTER_MOVE
     if mode == 'mixcloud':
         episode = HOTR.search(url)
         name = f'HOTR EP{episode[1]}.%(ext)s' if episode else NAME
@@ -76,7 +82,7 @@ def mode_args(mode, url):
                 '--embed-metadata', '-N', '8', '-o', name] + FILE_AFTER_MOVE
     if mode == 'thumb':
         # При --skip-download стадия after_move не наступает, путь обложки печатаем после ролика.
-        return COOKIES + ['--skip-download', '--write-thumbnail', '--convert-thumbnails', 'jpg', '-o', NAME,
+        return YOUTUBE + ['--skip-download', '--write-thumbnail', '--convert-thumbnails', 'jpg', '-o', NAME,
                           '--print', 'after_video:FGFILE %(thumbnails.-1.filepath)s']
     raise ValueError(f'неизвестный режим: {mode}')
 
