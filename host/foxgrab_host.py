@@ -30,7 +30,9 @@ log.setLevel(logging.INFO)
 threading.excepthook = lambda a: log.error('поток упал', exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
 
 NAME = '%(title).200B.%(ext)s'  # обрезка по байтам: кириллица вдвое длиннее латиницы
-VIDEO_FORMAT = 'bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[ext=mp4]'
+# Сначала H.264 (avc1): AV1, который YouTube отдаёт в mp4 всё чаще, QuickTime на маках до M3 не играет.
+# Нет H.264 до 1080p — любой mp4, как раньше.
+VIDEO_FORMAT = 'bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[ext=mp4]'
 HOTR = re.compile(r'mixcloud\.com/HOTR/hour-of-the-riff-episode-(\d+)', re.I)
 COOKIES = ['--cookies-from-browser', 'firefox']
 FILE_AFTER_MOVE = ['--print', 'after_move:FGFILE %(filepath)s']
