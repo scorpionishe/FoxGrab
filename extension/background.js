@@ -213,7 +213,7 @@ async function buildMenus() {
   // и отметка сайта сняла бы отметку выбранного режима.
   for (const [key, m] of Object.entries(MODES)) {
     const item = m.site
-      ? {id: `site:${key}`, type: 'checkbox', title: `${m.title} — режим этого сайта`, checked: true, enabled: false, visible: false}
+      ? {id: `site:${key}`, type: 'checkbox', title: m.title, checked: true, enabled: false, visible: false}
       : {id: `mode:${key}`, type: 'radio', title: m.title, checked: key === mode};
     browser.menus.create({...item, contexts: ['action']});
   }
