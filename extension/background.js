@@ -73,12 +73,22 @@ function onJobEvent({event, job: id, pct, file, error}) {
   updateBadge();
 }
 
+// В бейдж влезает 2 символа: прогресс без "%" и не больше 99
+// (100% yt-dlp отдаёт до склейки и конвертации, задача ещё идёт).
 function updateBadge() {
   const list = [...jobs.values()];
   let text = '';
-  if (list.length === 1) text = list[0].pct == null ? '…' : `${list[0].pct}%`;
+  if (list.length === 1) text = list[0].pct == null ? '…' : String(Math.min(list[0].pct, 99));
   else if (list.length > 1) text = String(list.length);
   browser.action.setBadgeText({text});
+  updateTitle();
+}
+
+// Подсказка кнопки: режим и папка, ниже — полный прогресс каждой загрузки.
+async function updateTitle() {
+  const {mode, dir} = await getSettings();
+  const lines = [...jobs.values()].map(job => `${job.pct == null ? '…' : `${job.pct}%`} · ${job.title}`);
+  browser.action.setTitle({title: [`FoxGrab: ${MODES[mode].title} → ${dir}`, ...lines].join('\n')});
 }
 
 function notify(title, message, id) {
@@ -120,10 +130,10 @@ async function startDownload(tab) {
 }
 
 async function applyMode() {
-  const {mode, dir} = await getSettings();
+  const {mode} = await getSettings();
   const m = MODES[mode];
   browser.action.setIcon({path: iconPath(mode)});
-  browser.action.setTitle({title: `FoxGrab: ${m.title} → ${dir}`});
+  updateTitle();
   browser.action.setBadgeBackgroundColor({color: m.color});
   browser.action.setBadgeTextColor({color: '#ffffff'});
   for (const key of Object.keys(MODES)) {
