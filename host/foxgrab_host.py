@@ -4,10 +4,12 @@
 Firefox общается с ним через stdin/stdout: 4 байта длины + JSON. Помощник
 запускает yt-dlp и шлёт обратно прогресс и путь к готовому файлу.
 """
+import hashlib
 import json
 import logging
 import os
 import re
+import shutil
 import signal
 import struct
 import subprocess
@@ -42,9 +44,13 @@ HOTR = re.compile(r'mixcloud\.com/HOTR/hour-of-the-riff-episode-(\d+)', re.I)
 # а web_safari — HLS до 1080p. HLS качается фрагментами, -N 8 — по 8 параллельно.
 YOUTUBE = ['--cookies-from-browser', 'firefox', '--extractor-args', 'youtube:player_client=default,web_safari', '-N', '8']
 FILE_AFTER_MOVE = ['--print', 'after_move:FGFILE %(filepath)s']
+# Недокачанное (.part, фрагменты HLS, .ytdl) yt-dlp держит здесь, в папку загрузок попадает только готовый файл.
+# Папка задачи зависит от режима и адреса, поэтому "Продолжить" и повторный клик докачивают с того же места.
+CACHE = os.path.expanduser('~/Library/Caches/FoxGrab')
+STALE = 7 * 86400  # недокачанное, которое не трогали неделю, удаляется при старте помощника
 
 lock = threading.Lock()
-procs = set()
+running = {}  # job → yt-dlp
 
 
 def send(msg):
@@ -68,6 +74,24 @@ def resolve_dir(path):
     if not os.access(path, os.W_OK):
         raise ValueError(f'нет прав на запись: {path}')
     return path
+
+
+def temp_dir(mode, url):
+    return os.path.join(CACHE, hashlib.sha1(f'{mode} {url}'.encode()).hexdigest()[:16])
+
+
+def sweep():
+    """Удаляет брошенное недокачанное: папки задач, в которых ничего не менялось дольше STALE."""
+    os.makedirs(CACHE, exist_ok=True)
+    now = time.time()
+    for entry in os.scandir(CACHE):
+        try:
+            newest = max([entry.stat().st_mtime] + [f.stat().st_mtime for f in os.scandir(entry.path)])
+        except OSError:
+            continue
+        if now - newest > STALE:
+            shutil.rmtree(entry.path, ignore_errors=True)
+            log.info('удалено брошенное недокачанное: %s', entry.name)
 
 
 def mode_args(mode, url):
@@ -94,7 +118,7 @@ def explain(lines, code):
     return text[:300]
 
 
-def watch(job, proc):
+def watch(job, proc, tmp):
     started = time.monotonic()
     errors = []
     reader = threading.Thread(target=lambda: errors.extend(proc.stderr), daemon=True)
@@ -113,10 +137,16 @@ def watch(job, proc):
             file = line[7:].rstrip('\n')
     proc.wait()
     reader.join()
-    procs.discard(proc)
+    if running.get(job) is proc:  # после паузы под тем же job уже может идти новый yt-dlp
+        del running[job]
     took = time.monotonic() - started
-    if proc.returncode == 0 and file and os.path.exists(file):
+    if proc.stopped:
+        # Пауза или отмена: расширение уже знает, ошибкой это не считается.
+        log.info('%s: %s через %.0f с', job, proc.stopped, took)
+    elif proc.returncode == 0 and file and os.path.exists(file):
         log.info('%s: готово за %.0f с: %s', job, took, file)
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
         send({'event': 'done', 'job': job, 'file': file})
     elif proc.returncode == 0:
         log.info('%s: yt-dlp ничего не сохранил (%.0f с)', job, took)
@@ -128,19 +158,46 @@ def watch(job, proc):
 
 def download(msg):
     outdir = resolve_dir(msg.get('dir'))
-    url = msg['url']
+    job, mode, url = msg['job'], msg.get('mode'), msg['url']
+    if job in running:
+        raise ValueError('уже скачивается')
+    paths = ['-P', outdir]
+    # Обложке временная папка не нужна: докачивать нечего, а с --skip-download yt-dlp
+    # переносит jpg из временной папки, но печатает старый путь.
+    tmp = None if mode == 'thumb' else temp_dir(mode, url)
+    if tmp:
+        paths += ['-P', f'temp:{tmp}']
     args = ['yt-dlp', '--no-playlist', '--newline', '--progress',
             '--progress-template', 'download:FGPCT %(progress._percent_str)s',
-            '-P', outdir, *mode_args(msg.get('mode'), url), '--', url]
+            *paths, *mode_args(mode, url), '--', url]
     try:
         proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 env=ENV, text=True, start_new_session=True)
     except FileNotFoundError:
         raise ValueError('не найден yt-dlp: brew install yt-dlp')
-    procs.add(proc)
-    log.info('%s: %s %s → yt-dlp %d', msg['job'], msg.get('mode'), url, proc.pid)
-    threading.Thread(target=watch, args=(msg['job'], proc), daemon=True).start()
+    proc.stopped = None  # 'пауза' / 'отменено', если остановлен по команде
+    running[job] = proc
+    log.info('%s: %s %s → yt-dlp %d', job, mode, url, proc.pid)
+    threading.Thread(target=watch, args=(job, proc, tmp), daemon=True).start()
     return {}
+
+
+def stop(job, why):
+    """Останавливает yt-dlp задачи вместе с ffmpeg и ждёт их выхода: после этого временные файлы свободны.
+    Недокачанное остаётся во временной папке, yt-dlp продолжит с того же места."""
+    proc = running.get(job)
+    if not proc:
+        return
+    proc.stopped = why
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            time.sleep(0.1)
+            os.killpg(proc.pid, 0)  # группа пуста → ProcessLookupError
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
 
 
 def handle(msg):
@@ -157,6 +214,13 @@ def handle(msg):
             result = {'path': resolve_dir(msg.get('dir'))}
         elif cmd == 'download':
             result = download(msg)
+        elif cmd == 'pause':
+            stop(msg['job'], 'пауза')
+            result = {}
+        elif cmd == 'cancel':
+            stop(msg['job'], 'отменено')
+            shutil.rmtree(temp_dir(msg.get('mode'), msg['url']), ignore_errors=True)
+            result = {}
         elif cmd == 'open':
             subprocess.run(['open', resolve_dir(msg.get('dir'))], check=True)
             result = {}
@@ -173,17 +237,18 @@ def handle(msg):
 
 def main():
     log.info('старт')
+    sweep()
     try:
         while (msg := receive()) is not None:
             handle(msg)
-        log.info('Firefox закрыл порт, идущих загрузок: %d', len(procs))
+        log.info('Firefox закрыл порт, идущих загрузок: %d', len(running))
     except BaseException:
-        log.exception('помощник упал, идущих загрузок: %d', len(procs))
+        log.exception('помощник упал, идущих загрузок: %d', len(running))
         raise
     finally:
         # Порт закрыт (выход из браузера, перезагрузка расширения) или помощник упал: останавливаем
-        # загрузки вместе с ffmpeg. Недокачанное остаётся в .part, yt-dlp докачает при повторе.
-        for proc in list(procs):
+        # загрузки вместе с ffmpeg. Недокачанное остаётся во временной папке, yt-dlp докачает при повторе.
+        for proc in list(running.values()):
             try:
                 os.killpg(proc.pid, signal.SIGTERM)
             except ProcessLookupError:
