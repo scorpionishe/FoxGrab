@@ -6,7 +6,7 @@ let port = null;
 let seq = 0;
 let idleTimer = null;
 const pending = new Map(); // reqId → {resolve, reject}
-const jobs = new Map(); // id → {url, mode, title, pct, tabId, started}
+const jobs = new Map(); // id → {url, mode, title, dir, pct, tabId, started, paused}
 
 // Диагностика: строки уходят в журнал помощника (~/Library/Logs/FoxGrab/host.log)
 // вместе с ближайшей командой — так видно сбои, которые случились до или без помощника.
@@ -35,7 +35,8 @@ function connect() {
     log(`порт закрыт: ${p.error?.message ?? 'без ошибки'}; загрузок ${jobs.size}, запросов ${pending.size}`);
     for (const {reject} of pending.values()) reject(new Error(reason));
     pending.clear();
-    // Принятые помощником загрузки остановлены вместе с ним; непринятые разберёт startDownload.
+    // Принятые помощником загрузки остановлены вместе с ним; непринятые разберёт run,
+    // а загрузкам на паузе помощник не нужен до "Продолжить".
     for (const [id, job] of jobs) {
       if (!job.started) continue;
       jobs.delete(id);
@@ -56,6 +57,7 @@ function request(cmd, data = {}) {
 }
 
 // Без загрузок порт закрываем: помощник завершится, а фон сможет уснуть.
+// Загрузки на паузе порт держат: уснув, фон забыл бы их, а недокачанное осталось бы в кэше помощника.
 function scheduleIdle() {
   clearTimeout(idleTimer);
   if (!port || jobs.size || pending.size) return;
@@ -117,10 +119,16 @@ async function refreshWindows() {
   await Promise.all(tabs.map(tab => showTab(tab, settings)));
 }
 
-const progress = job => job.pct == null ? '…' : `${job.pct}%`;
+const progress = job => (job.paused ? '⏸ ' : '') + (job.pct == null ? '…' : `${job.pct}%`);
+
+// Загрузки для подсказки и меню: начатые на вкладке сверху.
+function jobsFor(tabId) {
+  const all = [...jobs];
+  return [...all.filter(([, job]) => job.tabId === tabId), ...all.filter(([, job]) => job.tabId !== tabId)];
+}
 
 // Бейдж: прогресс загрузки, начатой на этой вкладке (2 символа: без "%" и не больше 99 —
-// 100% yt-dlp отдаёт до склейки и конвертации), на других вкладках — "↓<число загрузок>".
+// 100% yt-dlp отдаёт до склейки и конвертации), "II" — она на паузе; на других вкладках — "↓<число загрузок>".
 // Подсказка: режим и папка, ниже — полный прогресс всех загрузок, свои сверху.
 async function showTab(tab, {mode: chosen, dir}) {
   const {id: tabId, windowId, url} = tab;
@@ -132,14 +140,14 @@ async function showTab(tab, {mode: chosen, dir}) {
   let color = OTHERS_COLOR;
   if (own.length) {
     const last = own.at(-1);
-    text = last.pct == null ? '…' : String(Math.min(last.pct, 99));
+    text = last.paused ? 'II' : last.pct == null ? '…' : String(Math.min(last.pct, 99));
     color = MODES[last.mode].color;
   } else if (others.length) {
     text = `↓${others.length}`;
   }
 
   const head = isPage(url) ? `FoxGrab: ${MODES[mode].title} → ${dir}` : 'FoxGrab: на этой странице нечего скачивать';
-  const lines = [...own, ...others].map(job => `${progress(job)} · ${job.title}`);
+  const lines = jobsFor(tabId).map(([, job]) => `${progress(job)} · ${job.title}`);
   await Promise.all([
     browser.action.setIcon({windowId, path: iconPath(mode)}),
     browser.action.setBadgeText({windowId, text}),
@@ -167,34 +175,70 @@ async function startDownload(tab) {
     return;
   }
   const mode = modeFor(url, chosen);
-  for (const job of jobs.values()) {
-    if (job.url === url && job.mode === mode) {
-      notify('Уже скачивается', job.title);
-      return;
-    }
+  for (const [id, job] of jobs) {
+    if (job.url !== url || job.mode !== mode) continue;
+    if (job.paused) resume(id);
+    else notify('Уже скачивается', `${job.title}\nПауза и отмена — правым кликом по кнопке`);
+    return;
   }
   const id = crypto.randomUUID();
   const title = cleanTitle(tab.title) || url;
-  jobs.set(id, {url, mode, title, pct: null, tabId: tab.id, started: false});
+  jobs.set(id, {url, mode, title, dir, pct: null, tabId: tab.id, started: false, paused: false});
   log(`клик: ${mode} ${url} → ${id}`);
+  run(id);
+}
+
+// Запуск и продолжение после паузы: недокачанное yt-dlp берёт из своей временной папки.
+// Порт может упасть до ответа помощника (тогда задача им не принята) — один раз пробуем на новом порту.
+async function run(id) {
   refresh();
-  // Порт может упасть до ответа помощника (тогда задача им не принята) — один раз пробуем на новом порту.
   for (let attempt = 1; ; attempt++) {
+    const job = jobs.get(id);
+    if (!job) return; // отменили, пока запускалась
     try {
-      await request('download', {job: id, mode, url, dir});
-      const job = jobs.get(id);
-      if (job) job.started = true;
+      await request('download', {job: id, mode: job.mode, url: job.url, dir: job.dir});
+      job.started = true;
       return;
     } catch (e) {
       log(`${id}: попытка ${attempt} не удалась: ${e.message}`);
       if (attempt < 2 && !port && jobs.has(id)) continue;
       if (!jobs.delete(id)) return;
       refresh();
-      notify('Не запустилось', `${title}\n${e.message}`);
+      notify('Не запустилось', `${job.title}\n${e.message}`);
       scheduleIdle();
       return;
     }
   }
+}
+
+// Пауза останавливает yt-dlp, недокачанное остаётся у помощника; "Продолжить" запускает его снова.
+async function pause(id) {
+  const job = jobs.get(id);
+  if (!job?.started) return;
+  Object.assign(job, {started: false, paused: true});
+  log(`${id}: пауза`);
+  refresh();
+  // Ошибка значит, что порт упал, а с ним помощник остановил и эту загрузку.
+  await request('pause', {job: id}).catch(e => log(`${id}: пауза: ${e.message}`));
+}
+
+function resume(id) {
+  const job = jobs.get(id);
+  if (!job?.paused) return;
+  job.paused = false;
+  log(`${id}: продолжить`);
+  run(id);
+}
+
+// Отмена: помощник останавливает yt-dlp и удаляет недокачанное. Команды порт доставляет по порядку,
+// поэтому отмена ещё не принятой загрузки дойдёт до помощника после её запуска.
+function cancel(id) {
+  const job = jobs.get(id);
+  if (!job) return;
+  jobs.delete(id);
+  log(`${id}: отмена`);
+  refresh();
+  request('cancel', {job: id, mode: job.mode, url: job.url}).catch(e => log(`${id}: отмена: ${e.message}`));
 }
 
 async function syncMenus() {
@@ -221,12 +265,41 @@ async function buildMenus() {
   browser.menus.create({id: 'open-dir', title: 'Открыть папку', contexts: ['action']});
 }
 
+// В меню названия обрезаем, а "&" удваиваем: одиночный Firefox считает клавишей доступа.
+const menuTitle = text => (text.length > 60 ? `${text.slice(0, 59)}…` : text).replaceAll('&', '&&');
+
+// Подменю "Загрузки": у каждой загрузки пауза или продолжение и отмена. Пересобирается при каждом показе
+// вместе с "Открыть папку" (новые пункты встают в конец меню). Удаление "Загрузок" убирает и пункты
+// прошлых загрузок, даже если фон с тех пор засыпал и их не помнит.
+// В меню кнопки Firefox показывает 6 пунктов верхнего уровня, остальные прячет в подменю: Видео, MP3,
+// Обложка, разделитель, Загрузки, Открыть папку — ровно 6.
+async function buildJobMenus(tabId) {
+  await Promise.all(['jobs', 'open-dir'].map(id => browser.menus.remove(id).catch(() => {})));
+  const create = item => browser.menus.create({...item, contexts: ['action']});
+  const list = jobsFor(tabId);
+  if (list.length) {
+    create({id: 'jobs', title: `Загрузки (${list.length})`});
+    for (const [id, job] of list) {
+      const parentId = `job:${id}`;
+      create({id: parentId, parentId: 'jobs', title: menuTitle(`${progress(job)} · ${job.title}`)});
+      create(job.paused
+        ? {id: `resume:${id}`, parentId, title: 'Продолжить'}
+        : {id: `pause:${id}`, parentId, title: 'Пауза', enabled: job.started});
+      create({id: `cancel:${id}`, parentId, title: 'Отменить и удалить недокачанное'});
+    }
+  }
+  create({id: 'open-dir', title: 'Открыть папку'});
+}
+
 browser.menus.onShown.addListener(async (info, tab) => {
   if (!info.contexts.includes('action')) return;
   const site = siteMode(tab?.url);
-  await Promise.all(Object.entries(MODES).map(([key, m]) => m.site
-    ? browser.menus.update(`site:${key}`, {visible: key === site})
-    : browser.menus.update(`mode:${key}`, {visible: !site})));
+  await Promise.all([
+    ...Object.entries(MODES).map(([key, m]) => m.site
+      ? browser.menus.update(`site:${key}`, {visible: key === site})
+      : browser.menus.update(`mode:${key}`, {visible: !site})),
+    buildJobMenus(tab?.id),
+  ]);
   browser.menus.refresh();
 });
 
@@ -254,8 +327,15 @@ browser.action.onClicked.addListener(startDownload);
 
 browser.menus.onClicked.addListener(async info => {
   const id = String(info.menuItemId);
-  if (id.startsWith('mode:')) {
-    await browser.storage.local.set({mode: id.slice(5)});
+  const [action, job] = id.split(':');
+  if (action === 'mode') {
+    await browser.storage.local.set({mode: job});
+  } else if (action === 'pause') {
+    pause(job);
+  } else if (action === 'resume') {
+    resume(job);
+  } else if (action === 'cancel') {
+    cancel(job);
   } else if (id === 'open-dir') {
     const {dir} = await getSettings();
     request('open', {dir}).catch(e => notify('Папка не открылась', e.message));
