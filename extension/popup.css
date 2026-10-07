@@ -38,7 +38,9 @@ button { font: inherit; color: inherit; }
   padding: 9px 12px;
   border: 0;
   border-radius: 8px;
-  background: var(--mode, var(--accent));
+  /* Цвет режима, затемнённый на четверть: на оранжевом MP3 и зелёной Обложке белый текст иначе не читается
+     (контраст 2.7 и 3.3 при норме 4.5). */
+  background: color-mix(in srgb, var(--mode, var(--accent)) 75%, #000);
   color: #fff;
   font-weight: 600;
   cursor: pointer;
@@ -86,7 +88,8 @@ button { font: inherit; color: inherit; }
 
 .job {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  /* Колонки действий фиксированной ширины: "Удалить?" занимает обе и не сдвигает строку. */
+  grid-template-columns: 1fr 30px 30px;
   grid-template-rows: auto auto;
   column-gap: 2px;
   align-items: center;
@@ -144,9 +147,8 @@ button { font: inherit; color: inherit; }
   grid-row: 1 / 3;
   display: grid;
   place-items: center;
-  min-width: 28px;
   height: 28px;
-  padding: 0 6px;
+  padding: 0;
   border: 0;
   border-radius: 6px;
   background: none;
@@ -158,7 +160,8 @@ button { font: inherit; color: inherit; }
 .act svg { width: 14px; height: 14px; fill: currentColor; }
 .act:hover { background: var(--hover); }
 .act:disabled { opacity: .35; cursor: default; background: none; }
-.act.cancel.confirm { color: #fff; background: #c4302b; font-size: 12px; font-weight: 600; }
+.act.cancel.confirm { grid-column: 2 / 4; color: #fff; background: #c4302b; font-size: 12px; font-weight: 600; }
+.job:has(.confirm) .toggle { visibility: hidden; }
 
 footer {
   display: flex;

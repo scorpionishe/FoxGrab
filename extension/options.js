@@ -1,9 +1,9 @@
 const $ = selector => document.querySelector(selector);
 
-function setStatus(el, text, kind) {
+function setStatus(el, text, kind = '') {
   el.textContent = text;
   el.classList.remove('ok', 'err');
-  el.classList.add(kind);
+  if (kind) el.classList.add(kind);
 }
 
 function renderModes(current) {
@@ -27,14 +27,22 @@ function renderModes(current) {
 
 async function saveDir(event) {
   event.preventDefault();
-  const dir = $('#dir').value.trim() || DEFAULTS.dir;
+  const input = $('#dir');
+  const button = $('#dir-form button');
   const status = $('#dir-status');
+  const dir = input.value.trim() || DEFAULTS.dir;
+  // Первая проверка ждёт запуска помощника: пока она идёт, видно, что дело идёт, а повторно не отправить.
+  button.disabled = true;
+  setStatus(status, 'Проверяю…');
   try {
     const {path} = await browser.runtime.sendMessage({cmd: 'check_dir', dir});
     await browser.storage.local.set({dir});
+    input.value = dir;
     setStatus(status, `Сохранено: ${path}`, 'ok');
   } catch (e) {
     setStatus(status, e.message, 'err');
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -55,7 +63,8 @@ async function init() {
   $('#dir-form').addEventListener('submit', saveDir);
   // Режим могли сменить из меню кнопки, пока страница открыта.
   browser.storage.onChanged.addListener(changes => {
-    if (changes.mode) document.querySelector(`input[value="${changes.mode.newValue}"]`).checked = true;
+    const input = changes.mode && document.querySelector(`input[value="${changes.mode.newValue}"]`);
+    if (input) input.checked = true;
   });
   ping();
 }

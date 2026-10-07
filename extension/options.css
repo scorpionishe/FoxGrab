@@ -92,6 +92,8 @@ section + section { margin-top: 20px; }
   cursor: pointer;
 }
 
+.dir button:disabled { opacity: .6; cursor: default; }
+
 .status { margin: 6px 0 0; min-height: 1.45em; font-size: 12px; color: var(--muted); }
 .status.ok { color: var(--ok); }
 .status.err { color: var(--err); }

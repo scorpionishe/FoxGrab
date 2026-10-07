@@ -137,6 +137,9 @@ function confirmCancel(button, id) {
   }, 3000);
 }
 
+// Фон выгрузился (порт панели его не удерживает) — кнопки панели больше ничего бы не делали.
+port.onDisconnect.addListener(() => window.close());
+
 port.onMessage.addListener(state => {
   renderDownload(state);
   renderModes(state);
