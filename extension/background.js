@@ -29,33 +29,54 @@ function hostError(error) {
 function connect() {
   if (port) return port;
   log('новый порт');
-  port = browser.runtime.connectNative(HOST);
-  port.onMessage.addListener(onHostMessage);
-  port.onDisconnect.addListener(p => {
+  const p = browser.runtime.connectNative(HOST);
+  p.answered = false;
+  p.onMessage.addListener(msg => {
+    p.answered = true;
+    onHostMessage(msg);
+  });
+  p.onDisconnect.addListener(() => {
     port = null;
     const reason = hostError(p.error);
     log(`порт закрыт: ${p.error?.message ?? 'без ошибки'}; загрузок ${jobs.size}, запросов ${pending.size}`);
-    for (const {reject} of pending.values()) reject(new Error(reason));
+    // Помощник на этом порту не ответил ни разу — значит, и команд не выполнил: request повторит их на новом.
+    for (const {reject} of pending.values()) reject(Object.assign(new Error(reason), {unanswered: !p.answered}));
     pending.clear();
-    // Принятые помощником загрузки остановлены вместе с ним; непринятые разберёт run,
-    // а загрузкам на паузе помощник не нужен до "Продолжить".
+    // Принятые помощником загрузки остановлены вместе с ним, а загрузкам на паузе помощник не нужен
+    // до "Продолжить". Но порт держит фон живым: без него фон уснёт и забудет их. Поэтому, если упал
+    // работавший помощник, поднимаем новый. Помощник, не ответивший ни разу, не перезапускаем — неисправный
+    // крутился бы так по кругу; тогда загрузка на паузе может забыться, недокачанное докачает повторный клик.
     for (const [id, job] of jobs) {
       if (!job.started) continue;
       jobs.delete(id);
       notify('Не скачалось', `${job.title}\n${reason}`);
     }
+    if (p.answered && [...jobs.values()].some(job => job.paused)) connect();
     refresh();
   });
+  port = p;
   return port;
 }
 
-function request(cmd, data = {}) {
+function post(cmd, data) {
   clearTimeout(idleTimer);
   const reqId = ++seq;
   return new Promise((resolve, reject) => {
     pending.set(reqId, {resolve, reject});
     connect().postMessage({...data, cmd, reqId, trace: trace.splice(0)});
   });
+}
+
+// connectNative после простоя иногда падает сразу, помощник даже не стартует ("An unexpected error occurred").
+// Такой отказ повторяем один раз на новом порту — для любой команды, не только загрузки.
+async function request(cmd, data = {}) {
+  try {
+    return await post(cmd, data);
+  } catch (e) {
+    if (!e.unanswered) throw e;
+    log(`${cmd}: порт упал до ответа помощника, повтор`);
+    return post(cmd, data);
+  }
 }
 
 // Без загрузок порт закрываем: помощник завершится, а фон сможет уснуть.
@@ -197,25 +218,19 @@ async function startDownload(tab) {
 }
 
 // Запуск и продолжение после паузы: недокачанное yt-dlp берёт из своей временной папки.
-// Порт может упасть до ответа помощника (тогда задача им не принята) — один раз пробуем на новом порту.
 async function run(id) {
   refresh();
-  for (let attempt = 1; ; attempt++) {
-    const job = jobs.get(id);
-    if (!job) return; // отменили, пока запускалась
-    try {
-      await request('download', {job: id, mode: job.mode, url: job.url, dir: job.dir});
-      job.started = true;
-      return;
-    } catch (e) {
-      log(`${id}: попытка ${attempt} не удалась: ${e.message}`);
-      if (attempt < 2 && !port && jobs.has(id)) continue;
-      if (!jobs.delete(id)) return;
-      refresh();
-      notify('Не запустилось', `${job.title}\n${e.message}`);
-      scheduleIdle();
-      return;
-    }
+  const job = jobs.get(id);
+  try {
+    await request('download', {job: id, mode: job.mode, url: job.url, dir: job.dir});
+    job.started = true;
+    refresh(); // пауза доступна сразу, а не с первого процента
+  } catch (e) {
+    log(`${id}: не запустилась: ${e.message}`);
+    if (!jobs.delete(id)) return; // отменили, пока запускалась
+    refresh();
+    notify('Не запустилось', `${job.title}\n${e.message}`);
+    scheduleIdle();
   }
 }
 
@@ -282,9 +297,11 @@ browser.menus.onShown.addListener(async (info, tab) => {
   browser.menus.refresh();
 });
 
+// После обновления Firefox приходят и onInstalled, и onStartup: меню строим один раз за жизнь фона,
+// иначе вторая сборка падает на занятых id.
+let initDone = null;
 function init() {
-  buildMenus();
-  browser.action.setBadgeTextColor({color: '#ffffff'});
+  initDone ??= Promise.all([buildMenus(), browser.action.setBadgeTextColor({color: '#ffffff'})]);
   refresh();
 }
 
@@ -381,3 +398,7 @@ browser.notifications.onClicked.addListener(id => {
 browser.runtime.onMessage.addListener(msg => {
   if (msg?.cmd === 'ping' || msg?.cmd === 'check_dir') return request(msg.cmd, msg);
 });
+
+// Фон просыпается и без onStartup (событие после выгрузки). Панель, назначенная кнопке, переживает
+// выгрузку, а загрузки в памяти — нет: пересчитываем кнопку по тому, что есть сейчас.
+refresh();
