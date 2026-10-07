@@ -1,12 +1,14 @@
 // Фон: клик по кнопке → помощник (native messaging) → yt-dlp.
 // Пока порт к помощнику открыт, Firefox не усыпляет фоновую страницу,
 // поэтому состояние загрузок держим просто в памяти.
+// Пока есть загрузки, клик по кнопке вместо скачивания открывает панель (popup.html) управления ими.
 
 let port = null;
 let seq = 0;
 let idleTimer = null;
 const pending = new Map(); // reqId → {resolve, reject}
 const jobs = new Map(); // id → {url, mode, title, dir, pct, tabId, started, paused}
+const popups = new Map(); // порт открытой панели → вкладка, для которой она открыта
 
 // Диагностика: строки уходят в журнал помощника (~/Library/Logs/FoxGrab/host.log)
 // вместе с ближайшей командой — так видно сбои, которые случились до или без помощника.
@@ -116,12 +118,17 @@ function refresh() {
 async function refreshWindows() {
   const settings = await getSettings();
   const tabs = await browser.tabs.query({active: true});
-  await Promise.all(tabs.map(tab => showTab(tab, settings)));
+  await Promise.all([
+    // Без загрузок панели нет и клик доходит до onClicked — скачивание одним кликом.
+    browser.action.setPopup({popup: jobs.size ? 'popup.html' : ''}),
+    ...tabs.map(tab => showTab(tab, settings)),
+    ...[...popups].map(([p, tabId]) => sendState(p, tabId, settings)),
+  ]);
 }
 
 const progress = job => (job.paused ? '⏸ ' : '') + (job.pct == null ? '…' : `${job.pct}%`);
 
-// Загрузки для подсказки и меню: начатые на вкладке сверху.
+// Загрузки для подсказки и панели: начатые на вкладке сверху.
 function jobsFor(tabId) {
   const all = [...jobs];
   return [...all.filter(([, job]) => job.tabId === tabId), ...all.filter(([, job]) => job.tabId !== tabId)];
@@ -153,7 +160,8 @@ async function showTab(tab, {mode: chosen, dir}) {
     browser.action.setBadgeText({windowId, text}),
     browser.action.setBadgeBackgroundColor({windowId, color}),
     browser.action.setTitle({windowId, title: [head, ...lines].join('\n')}),
-    isPage(url) ? browser.action.enable(tabId) : browser.action.disable(tabId),
+    // На служебной странице скачивать нечего, но панель загрузок открываться должна.
+    isPage(url) || jobs.size ? browser.action.enable(tabId) : browser.action.disable(tabId),
   ]);
 }
 
@@ -178,7 +186,7 @@ async function startDownload(tab) {
   for (const [id, job] of jobs) {
     if (job.url !== url || job.mode !== mode) continue;
     if (job.paused) resume(id);
-    else notify('Уже скачивается', `${job.title}\nПауза и отмена — правым кликом по кнопке`);
+    else notify('Уже скачивается', `${job.title}\nПауза и отмена — в панели по клику на кнопку`);
     return;
   }
   const id = crypto.randomUUID();
@@ -265,41 +273,12 @@ async function buildMenus() {
   browser.menus.create({id: 'open-dir', title: 'Открыть папку', contexts: ['action']});
 }
 
-// В меню названия обрезаем, а "&" удваиваем: одиночный Firefox считает клавишей доступа.
-const menuTitle = text => (text.length > 60 ? `${text.slice(0, 59)}…` : text).replaceAll('&', '&&');
-
-// Подменю "Загрузки": у каждой загрузки пауза или продолжение и отмена. Пересобирается при каждом показе
-// вместе с "Открыть папку" (новые пункты встают в конец меню). Удаление "Загрузок" убирает и пункты
-// прошлых загрузок, даже если фон с тех пор засыпал и их не помнит.
-// В меню кнопки Firefox показывает 6 пунктов верхнего уровня, остальные прячет в подменю: Видео, MP3,
-// Обложка, разделитель, Загрузки, Открыть папку — ровно 6.
-async function buildJobMenus(tabId) {
-  await Promise.all(['jobs', 'open-dir'].map(id => browser.menus.remove(id).catch(() => {})));
-  const create = item => browser.menus.create({...item, contexts: ['action']});
-  const list = jobsFor(tabId);
-  if (list.length) {
-    create({id: 'jobs', title: `Загрузки (${list.length})`});
-    for (const [id, job] of list) {
-      const parentId = `job:${id}`;
-      create({id: parentId, parentId: 'jobs', title: menuTitle(`${progress(job)} · ${job.title}`)});
-      create(job.paused
-        ? {id: `resume:${id}`, parentId, title: 'Продолжить'}
-        : {id: `pause:${id}`, parentId, title: 'Пауза', enabled: job.started});
-      create({id: `cancel:${id}`, parentId, title: 'Отменить и удалить недокачанное'});
-    }
-  }
-  create({id: 'open-dir', title: 'Открыть папку'});
-}
-
 browser.menus.onShown.addListener(async (info, tab) => {
   if (!info.contexts.includes('action')) return;
   const site = siteMode(tab?.url);
-  await Promise.all([
-    ...Object.entries(MODES).map(([key, m]) => m.site
-      ? browser.menus.update(`site:${key}`, {visible: key === site})
-      : browser.menus.update(`mode:${key}`, {visible: !site})),
-    buildJobMenus(tab?.id),
-  ]);
+  await Promise.all(Object.entries(MODES).map(([key, m]) => m.site
+    ? browser.menus.update(`site:${key}`, {visible: key === site})
+    : browser.menus.update(`mode:${key}`, {visible: !site})));
   browser.menus.refresh();
 });
 
@@ -325,21 +304,70 @@ browser.tabs.onUpdated.addListener((tabId, changes, tab) => {
 
 browser.action.onClicked.addListener(startDownload);
 
-browser.menus.onClicked.addListener(async info => {
+async function openDir() {
+  const {dir} = await getSettings();
+  request('open', {dir}).catch(e => notify('Папка не открылась', e.message));
+}
+
+browser.menus.onClicked.addListener(info => {
   const id = String(info.menuItemId);
-  const [action, job] = id.split(':');
-  if (action === 'mode') {
-    await browser.storage.local.set({mode: job});
-  } else if (action === 'pause') {
-    pause(job);
-  } else if (action === 'resume') {
-    resume(job);
-  } else if (action === 'cancel') {
-    cancel(job);
-  } else if (id === 'open-dir') {
-    const {dir} = await getSettings();
-    request('open', {dir}).catch(e => notify('Папка не открылась', e.message));
+  if (id.startsWith('mode:')) browser.storage.local.set({mode: id.slice(5)});
+  else if (id === 'open-dir') openDir();
+});
+
+// Панель: при открытии называет свою вкладку, дальше фон шлёт ей состояние при каждом изменении,
+// а она ему — команды. Порт закрывается вместе с панелью.
+function sendState(p, tabId, settings) {
+  return panelState(tabId, settings)
+    .then(state => p.postMessage(state))
+    .catch(e => log(`панель: ${e.message}`));
+}
+
+async function panelState(tabId, {mode: chosen, dir}) {
+  const tab = await browser.tabs.get(tabId).catch(() => null);
+  const url = tab?.url || '';
+  const mode = modeFor(url, chosen);
+  const current = [...jobs].find(([, job]) => job.url === url && job.mode === mode);
+  return {
+    page: isPage(url),
+    mode,
+    chosen,
+    site: siteMode(url) ?? null,
+    dir,
+    current: current ? {id: current[0], paused: current[1].paused} : null,
+    jobs: jobsFor(tabId).map(([id, job]) => ({
+      id, title: job.title, mode: job.mode, pct: job.pct,
+      started: job.started, paused: job.paused, own: job.tabId === tabId,
+    })),
+  };
+}
+
+async function onPanelMessage(p, {cmd, tabId, id, mode}) {
+  if (cmd === 'hello') {
+    popups.set(p, tabId);
+    sendState(p, tabId, await getSettings());
+  } else if (cmd === 'download') {
+    const tab = await browser.tabs.get(popups.get(p)).catch(() => null);
+    if (tab) startDownload(tab);
+  } else if (cmd === 'pause') {
+    pause(id);
+  } else if (cmd === 'resume') {
+    resume(id);
+  } else if (cmd === 'cancel') {
+    cancel(id);
+  } else if (cmd === 'mode' && MODES[mode] && !MODES[mode].site) {
+    browser.storage.local.set({mode});
+  } else if (cmd === 'open-dir') {
+    openDir();
+  } else if (cmd === 'options') {
+    browser.runtime.openOptionsPage();
   }
+}
+
+browser.runtime.onConnect.addListener(p => {
+  if (p.name !== 'popup') return;
+  p.onMessage.addListener(msg => onPanelMessage(p, msg));
+  p.onDisconnect.addListener(() => popups.delete(p));
 });
 
 browser.notifications.onClicked.addListener(id => {
