@@ -4,6 +4,7 @@
 Firefox общается с ним через stdin/stdout: 4 байта длины + JSON. Помощник
 запускает yt-dlp и шлёт обратно прогресс и путь к готовому файлу.
 """
+import fcntl
 import hashlib
 import json
 import logging
@@ -16,16 +17,33 @@ import subprocess
 import sys
 import threading
 import time
-from logging.handlers import RotatingFileHandler
 
 # Firefox запускает помощника с голым PATH: без brew yt-dlp не найдёт ffmpeg и deno.
 ENV = dict(os.environ, PATH='/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin')
 
 # Журнал для разбора сбоев: команды, запуски и завершения yt-dlp, строки диагностики расширения.
 LOG_DIR = os.path.expanduser('~/Library/Logs/FoxGrab')
-os.makedirs(LOG_DIR, exist_ok=True)
+LOG_FILE = os.path.join(LOG_DIR, 'host.log')
+LOG_MAX = 1_000_000
+
+
+def open_log():
+    """Журнал больше LOG_MAX уходит в host.log.1 — один раз, при старте, дальше только дозапись.
+    Помощников бывает два сразу (перезапуск Firefox при идущих загрузках), и ротация по ходу записи
+    в каждом из них переименовывала бы файл из-под другого. Блокировка — на папке журнала."""
+    os.makedirs(LOG_DIR, exist_ok=True)
+    fd = os.open(LOG_DIR, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        if os.path.exists(LOG_FILE) and os.path.getsize(LOG_FILE) > LOG_MAX:
+            os.replace(LOG_FILE, LOG_FILE + '.1')
+    finally:
+        os.close(fd)
+    return logging.FileHandler(LOG_FILE, encoding='utf-8')
+
+
 log = logging.getLogger('foxgrab')
-_handler = RotatingFileHandler(os.path.join(LOG_DIR, 'host.log'), maxBytes=1_000_000, backupCount=1, encoding='utf-8')
+_handler = open_log()
 _handler.setFormatter(logging.Formatter('%(asctime)s [%(process)d] %(message)s'))
 log.addHandler(_handler)
 log.setLevel(logging.INFO)
@@ -48,6 +66,8 @@ FILE_AFTER_MOVE = ['--print', 'after_move:FGFILE %(filepath)s']
 # Папка задачи зависит от режима и адреса, поэтому "Продолжить" и повторный клик докачивают с того же места.
 CACHE = os.path.expanduser('~/Library/Caches/FoxGrab')
 STALE = 7 * 86400  # недокачанное, которое не трогали неделю, удаляется при старте помощника
+
+NO_YTDLP = 'не найден yt-dlp: brew install yt-dlp'
 
 lock = threading.Lock()
 running = {}  # job → yt-dlp
@@ -119,6 +139,25 @@ def explain(lines, code):
 
 
 def watch(job, proc, tmp):
+    """Следит за yt-dlp до конца. Любой сбой наблюдения (кривой вывод, обрыв связи) задачу закрывает:
+    иначе расширение ждало бы её конца вечно, а повтор упирался бы в "уже скачивается"."""
+    try:
+        follow(job, proc, tmp)
+    except Exception as e:
+        log.exception('%s: сбой наблюдения за yt-dlp', job)
+        stopped = proc.stopped
+        halt(proc, stopped or 'сбой')
+        proc.wait()
+        if running.get(job) is proc:
+            del running[job]
+        if not stopped:
+            try:
+                send({'event': 'error', 'job': job, 'error': f'сбой помощника: {e}'})
+            except OSError:
+                pass  # Firefox уже закрыл порт
+
+
+def follow(job, proc, tmp):
     started = time.monotonic()
     errors = []
     reader = threading.Thread(target=lambda: errors.extend(proc.stderr), daemon=True)
@@ -167,14 +206,17 @@ def download(msg):
     tmp = None if mode == 'thumb' else temp_dir(mode, url)
     if tmp:
         paths += ['-P', f'temp:{tmp}']
-    args = ['yt-dlp', '--no-playlist', '--newline', '--progress',
+    # Страница плейлиста, канала или профиля Mixcloud — только первый (свежий) ролик, а не весь список.
+    # Ссылку "ролик + плейлист" --no-playlist сводит к самому ролику.
+    args = ['yt-dlp', '--no-playlist', '--playlist-items', '1', '--newline', '--progress',
             '--progress-template', 'download:FGPCT %(progress._percent_str)s',
             *paths, *mode_args(mode, url), '--', url]
     try:
+        # errors='replace': один не-UTF-8 байт в выводе (имя файла, строка ffmpeg) не должен ронять наблюдение.
         proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                env=ENV, text=True, start_new_session=True)
+                                env=ENV, text=True, errors='replace', start_new_session=True)
     except FileNotFoundError:
-        raise ValueError('не найден yt-dlp: brew install yt-dlp')
+        raise ValueError(NO_YTDLP)
     proc.stopped = None  # 'пауза' / 'отменено', если остановлен по команде
     running[job] = proc
     log.info('%s: %s %s → yt-dlp %d', job, mode, url, proc.pid)
@@ -182,22 +224,27 @@ def download(msg):
     return {}
 
 
-def stop(job, why):
-    """Останавливает yt-dlp задачи вместе с ffmpeg и ждёт их выхода: после этого временные файлы свободны.
+def halt(proc, why):
+    """Останавливает yt-dlp вместе с ffmpeg и ждёт их выхода: после этого временные файлы свободны.
     Недокачанное остаётся во временной папке, yt-dlp продолжит с того же места."""
-    proc = running.get(job)
-    if not proc:
-        return
     proc.stopped = why
     try:
         os.killpg(proc.pid, signal.SIGTERM)
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             time.sleep(0.1)
-            os.killpg(proc.pid, 0)  # группа пуста → ProcessLookupError
+            os.killpg(proc.pid, 0)
         os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
+    except OSError:
+        # Группа пуста (ESRCH) или в ней остался только вышедший, но ещё не подобранный yt-dlp:
+        # на такую группу macOS отвечает EPERM, а не ESRCH.
         pass
+
+
+def stop(job, why):
+    proc = running.get(job)
+    if proc:
+        halt(proc, why)
 
 
 def handle(msg):
@@ -208,7 +255,10 @@ def handle(msg):
         log.info('команда %s', cmd)
     try:
         if cmd == 'ping':
-            out = subprocess.run(['yt-dlp', '--version'], capture_output=True, text=True, env=ENV)
+            try:
+                out = subprocess.run(['yt-dlp', '--version'], capture_output=True, text=True, env=ENV)
+            except FileNotFoundError:
+                raise ValueError(NO_YTDLP)
             result = {'ytdlp': out.stdout.strip() or 'не найден'}
         elif cmd == 'check_dir':
             result = {'path': resolve_dir(msg.get('dir'))}
@@ -251,7 +301,7 @@ def main():
         for proc in list(running.values()):
             try:
                 os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
+            except OSError:  # уже вышел (ESRCH, на macOS для неподобранного — EPERM)
                 pass
 
 
