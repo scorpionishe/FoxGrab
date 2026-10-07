@@ -51,6 +51,7 @@ button { font: inherit; color: inherit; }
 }
 
 .modes { display: flex; gap: 6px; margin-top: 8px; }
+.modes:empty { display: none; }
 
 .mode {
   flex: 1;
@@ -68,7 +69,6 @@ button { font: inherit; color: inherit; }
 .mode img { width: 15px; height: 15px; }
 .mode:hover { background: var(--hover); }
 .mode.on { border-color: var(--mode); box-shadow: 0 0 0 1px var(--mode); }
-.mode:disabled { cursor: default; color: inherit; }
 
 .jobs {
   list-style: none;

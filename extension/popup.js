@@ -42,10 +42,11 @@ function renderDownload({page, mode, current}) {
     : 'Эта страница уже скачивается';
 }
 
-// Режимы на выбор; на сайте со своим режимом (Mixcloud) — только он, как и в меню по правому клику.
-// Кнопки пересоздаются, только когда меняется их набор: состояние приходит на каждый процент.
+// Режимы на выбор; на сайте со своим режимом (Mixcloud) выбирать нечего — ряда нет,
+// режим виден на кнопке "Скачать". Кнопки пересоздаются, только когда меняется их набор:
+// состояние приходит на каждый процент.
 function renderModes({chosen, site}) {
-  const keys = site ? [site] : Object.keys(MODES).filter(key => !MODES[key].site);
+  const keys = site ? [] : Object.keys(MODES).filter(key => !MODES[key].site);
   const box = $('modes');
   if (box.dataset.keys !== keys.join()) {
     box.dataset.keys = keys.join();
@@ -53,7 +54,6 @@ function renderModes({chosen, site}) {
       const button = el('button', 'mode');
       button.dataset.mode = key;
       button.title = MODES[key].hint;
-      button.disabled = Boolean(site);
       button.style.setProperty('--mode', MODES[key].color);
       const img = el('img');
       img.src = iconPath(key);
@@ -63,7 +63,7 @@ function renderModes({chosen, site}) {
       return button;
     }));
   }
-  for (const button of box.children) button.classList.toggle('on', button.dataset.mode === (site || chosen));
+  for (const button of box.children) button.classList.toggle('on', button.dataset.mode === chosen);
 }
 
 // Строки загрузок живут между обновлениями: иначе каждый процент сбрасывал бы подтверждение отмены.
