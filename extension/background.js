@@ -272,7 +272,7 @@ async function syncMenus() {
 }
 
 // Меню по правому клику на кнопке: быстрая смена режима и папка.
-// На сайте со своим режимом (Mixcloud) вместо выбора — его режим, выбрать другой там нельзя.
+// На сайте со своим режимом (Mixcloud, Bandcamp) вместо выбора — его режим, выбрать другой там нельзя.
 async function buildMenus() {
   await browser.menus.removeAll();
   const {mode} = await getSettings();
