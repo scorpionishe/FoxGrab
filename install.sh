@@ -4,10 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-HOST="$PWD/host/foxgrab_host.py"
+HOST="$PWD/host/foxgrab_host.sh"  # запускает foxgrab_host.py, сам находит python3
 DIR="$HOME/Library/Application Support/Mozilla/NativeMessagingHosts"
 
-chmod +x "$HOST"
+chmod +x "$HOST" host/foxgrab_host.py
 mkdir -p "$DIR"
 cat > "$DIR/foxgrab.json" <<JSON
 {
@@ -20,6 +20,6 @@ cat > "$DIR/foxgrab.json" <<JSON
 JSON
 echo "Помощник зарегистрирован: $DIR/foxgrab.json"
 
-for tool in python3 yt-dlp ffmpeg deno; do
-  [ -x "/opt/homebrew/bin/$tool" ] || echo "Нет /opt/homebrew/bin/$tool: brew install ${tool/python3/python}"
+for tool in yt-dlp ffmpeg deno; do
+  [ -x "/opt/homebrew/bin/$tool" ] || echo "Нет /opt/homebrew/bin/$tool: brew install $tool"
 done

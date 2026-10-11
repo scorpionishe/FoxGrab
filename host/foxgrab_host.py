@@ -1,4 +1,4 @@
-#!/opt/homebrew/bin/python3
+#!/usr/bin/env python3
 """FoxGrab: помощник расширения Firefox (native messaging).
 
 Firefox общается с ним через stdin/stdout: 4 байта длины + JSON. Помощник
