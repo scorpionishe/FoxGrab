@@ -13,6 +13,13 @@ const MODES = {
     color: '#6363ff',
     site: /^https?:\/\/([\w-]+\.)?mixcloud\.com\//i,
   },
+  // Свои домены артистов Bandcamp с мая 2026 не поддерживает и перенаправляет на *.bandcamp.com.
+  bandcamp: {
+    title: 'Bandcamp',
+    hint: 'включается сам на bandcamp.com: mp3 с обложкой и метаданными; альбом — целиком, в папку "Исполнитель - Альбом"',
+    color: '#1da0c3',
+    site: /^https?:\/\/([\w-]+\.)?bandcamp\.com\//i,
+  },
 };
 
 const DEFAULTS = {mode: 'video', dir: '~/Desktop'};
@@ -21,7 +28,7 @@ const iconPath = mode => `icons/${mode}.svg`;
 
 const isPage = (url = '') => /^https?:\/\//.test(url);
 
-// Режим сайта страницы (Mixcloud) или undefined.
+// Режим сайта страницы (Mixcloud, Bandcamp) или undefined.
 const siteMode = (url = '') => Object.keys(MODES).find(key => MODES[key].site?.test(url));
 
 // Режим для страницы: режим её сайта, иначе выбранный в настройках.

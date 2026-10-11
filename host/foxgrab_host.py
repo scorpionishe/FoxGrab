@@ -57,6 +57,14 @@ VIDEO_FORMAT = ('bv[height<=1080][vcodec^=avc1][protocol=https]+ba[ext=m4a]'
                 '/bv[height<=1080][ext=mp4][protocol=https]+ba[ext=m4a]'
                 '/b[height<=1080][vcodec^=avc1]/b[ext=mp4]')
 HOTR = re.compile(r'mixcloud\.com/HOTR/hour-of-the-riff-episode-(\d+)', re.I)
+# Bandcamp без покупки отдаёт mp3 128 kbps, и -x сохраняет его как есть, без перекодирования. У треков
+# с бесплатной загрузкой есть ещё mp3-320 и mp3-v0 — берём их: сам yt-dlp выбрал бы ALAC и пережал его в mp3.
+BANDCAMP_FORMAT = 'mp3-320/mp3-v0/ba'
+# Альбом — целиком, в папку "Исполнитель - Альбом", треки с номерами.
+BANDCAMP_ALBUM = ('%(album_artist,artist,uploader).100B - %(album,playlist_title).100B/'
+                  '%(track_number,playlist_autonumber)02d %(track,title).150B.%(ext)s')
+# Главная артиста (или /music) — дискография; с неё качается последний релиз.
+BANDCAMP_ARTIST = re.compile(r'^https?://(?!www\.)[\w-]+\.bandcamp\.com(/music)?/?([?#]|$)', re.I)
 # YouTube: куки Firefox, как в букмарклетах. Клиент web_safari в дополнение к стандартным: части роликов
 # YouTube отдаёт стандартным клиентам только 360p (остальное — потоком SABR, который yt-dlp не качает),
 # а web_safari — HLS до 1080p. HLS качается фрагментами, -N 8 — по 8 параллельно.
@@ -114,6 +122,27 @@ def sweep():
             log.info('удалено брошенное недокачанное: %s', entry.name)
 
 
+def is_album(mode, url):
+    return mode == 'bandcamp' and '/album/' in url
+
+
+def latest_release(url):
+    """Главная артиста Bandcamp → адрес последнего релиза. Одним вызовом yt-dlp "первый релиз, но целиком"
+    не выразить: --playlist-items действует и на дискографию, и на альбом внутри неё.
+    Идёт прямо в цикле команд и держит его секунду-две — только на клике по главной артиста."""
+    try:
+        out = subprocess.run(['yt-dlp', '--flat-playlist', '--playlist-items', '1', '--print', 'url', '--', url],
+                             capture_output=True, text=True, env=ENV, timeout=60)
+    except FileNotFoundError:
+        raise ValueError(NO_YTDLP)
+    except subprocess.TimeoutExpired:
+        raise ValueError('страница артиста не ответила за минуту')
+    release = out.stdout.strip().splitlines()[-1:]
+    if out.returncode or not release:
+        raise ValueError(f'на странице артиста не нашлось релизов: {explain(out.stderr.splitlines(), out.returncode)}')
+    return release[0]
+
+
 def mode_args(mode, url):
     if mode == 'video':
         return YOUTUBE + ['-f', VIDEO_FORMAT, '--merge-output-format', 'mp4', '-o', NAME] + FILE_AFTER_MOVE
@@ -124,6 +153,13 @@ def mode_args(mode, url):
         name = f'HOTR EP{episode[1]}.%(ext)s' if episode else NAME
         return ['-x', '--audio-format', 'mp3', '--audio-quality', '0', '--embed-thumbnail',
                 '--embed-metadata', '-N', '8', '-o', name] + FILE_AFTER_MOVE
+    if mode == 'bandcamp':
+        # --no-continue: трек после паузы качается заново. Иначе пауза в момент, когда трек уже скачан, но ещё
+        # не переименован, ломает альбом насовсем: Bandcamp на докачку с конца файла отвечает 416, а повторный
+        # запрос yt-dlp (2026.08.19) шлёт с тем же Range. Треки — единицы мегабайт, докачка им не нужна.
+        return ['-f', BANDCAMP_FORMAT, '-x', '--audio-format', 'mp3', '--audio-quality', '0', '--no-continue',
+                '--embed-thumbnail', '--embed-metadata',
+                '-o', BANDCAMP_ALBUM if is_album(mode, url) else NAME] + FILE_AFTER_MOVE
     if mode == 'thumb':
         # При --skip-download стадия after_move не наступает, путь обложки печатаем после ролика.
         return YOUTUBE + ['--skip-download', '--write-thumbnail', '--convert-thumbnails', 'jpg', '-o', NAME,
@@ -157,23 +193,33 @@ def watch(job, proc, tmp):
                 pass  # Firefox уже закрыл порт
 
 
+def percent(fields):
+    """Процент из строки FGPCT; в альбоме — по всему альбому: "45.3% 03 13" → (2 + 0.453) / 13."""
+    pct = float(fields[0].rstrip('%'))
+    if len(fields) == 3 and fields[1].isdigit() and fields[2].isdigit() and int(fields[2]) > 1:
+        pct = ((int(fields[1]) - 1) * 100 + pct) / int(fields[2])
+    return int(pct)
+
+
 def follow(job, proc, tmp):
     started = time.monotonic()
     errors = []
     reader = threading.Thread(target=lambda: errors.extend(proc.stderr), daemon=True)
     reader.start()
-    file, last = None, -1
+    files, last = [], -1
     for line in proc.stdout:
         if line.startswith('FGPCT'):
             try:
-                pct = int(float(line.split()[1].rstrip('%')))
+                pct = percent(line.split()[1:])
             except (IndexError, ValueError):
                 continue
             if pct != last:
                 last = pct
                 send({'event': 'progress', 'job': job, 'pct': pct})
         elif line.startswith('FGFILE '):
-            file = line[7:].rstrip('\n')
+            files.append(line[7:].rstrip('\n'))
+    # Альбом — несколько файлов: в уведомлении и в Finder их папка.
+    file = (files[0] if len(files) == 1 else os.path.commonpath(files)) if files else None
     proc.wait()
     reader.join()
     if running.get(job) is proc:  # после паузы под тем же job уже может идти новый yt-dlp
@@ -200,6 +246,7 @@ def download(msg):
     job, mode, url = msg['job'], msg.get('mode'), msg['url']
     if job in running:
         raise ValueError('уже скачивается')
+    target = latest_release(url) if mode == 'bandcamp' and BANDCAMP_ARTIST.match(url) else url
     paths = ['-P', outdir]
     # Обложке временная папка не нужна: докачивать нечего, а с --skip-download yt-dlp
     # переносит jpg из временной папки, но печатает старый путь.
@@ -207,10 +254,11 @@ def download(msg):
     if tmp:
         paths += ['-P', f'temp:{tmp}']
     # Страница плейлиста, канала или профиля Mixcloud — только первый (свежий) ролик, а не весь список.
-    # Ссылку "ролик + плейлист" --no-playlist сводит к самому ролику.
-    args = ['yt-dlp', '--no-playlist', '--playlist-items', '1', '--newline', '--progress',
-            '--progress-template', 'download:FGPCT %(progress._percent_str)s',
-            *paths, *mode_args(mode, url), '--', url]
+    # Ссылку "ролик + плейлист" --no-playlist сводит к самому ролику. Альбом Bandcamp — целиком.
+    playlist = [] if is_album(mode, target) else ['--no-playlist', '--playlist-items', '1']
+    args = ['yt-dlp', *playlist, '--newline', '--progress',
+            '--progress-template', 'download:FGPCT %(progress._percent_str)s %(info.playlist_autonumber)s %(info.n_entries)s',
+            *paths, *mode_args(mode, target), '--', target]
     try:
         # errors='replace': один не-UTF-8 байт в выводе (имя файла, строка ffmpeg) не должен ронять наблюдение.
         proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -219,7 +267,7 @@ def download(msg):
         raise ValueError(NO_YTDLP)
     proc.stopped = None  # 'пауза' / 'отменено', если остановлен по команде
     running[job] = proc
-    log.info('%s: %s %s → yt-dlp %d', job, mode, url, proc.pid)
+    log.info('%s: %s %s%s → yt-dlp %d', job, mode, url, '' if target == url else f' ({target})', proc.pid)
     threading.Thread(target=watch, args=(job, proc, tmp), daemon=True).start()
     return {}
 
