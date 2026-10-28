@@ -382,6 +382,9 @@ def handle(msg):
         elif cmd == 'reveal':
             subprocess.run(['open', '-R', msg['path']], check=True)
             result = {}
+        elif cmd == 'exists':
+            # Список "Готово": файл, удалённый или перемещённый в Finder, панель показывает серым.
+            result = {'exists': [os.path.exists(path) for path in msg.get('paths') or []]}
         elif cmd == 'open-log':
             # "Журнал" на карточке ошибки: Консоль показывает журнал целиком и дописывает новые строки.
             subprocess.run(['open', '-a', 'Console', LOG_FILE], check=True)

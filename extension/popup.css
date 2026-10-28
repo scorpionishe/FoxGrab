@@ -215,6 +215,59 @@ button { font: inherit; color: inherit; }
 .failed-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .act:focus-visible, .icon:focus-visible, .folder:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
+/* "Готово": последние файлы. Справа — сколько прошло, при наведении и фокусе — "В Finder" на его месте.
+   Удалённый или перемещённый файл — серая строка с "Файл не найден". */
+.done { margin: 0 -12px; border-top: 1px solid var(--bd); }
+
+.done-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 2px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu);
+}
+
+.clear {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--mu);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.done-list { list-style: none; margin: 0; padding: 0 0 2px; }
+
+.done-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.done-row img { width: 16px; height: 16px; }
+.done-row .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ago, .hint { grid-area: 1 / 3; font-size: 12px; }
+.ago { color: var(--mu); font-variant-numeric: tabular-nums; }
+.hint { display: none; align-items: center; gap: 4px; }
+.hint svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.done-row:hover, .clear:hover { background: var(--hv); }
+.done-row:hover .hint, .done-row:focus-visible .hint { display: flex; }
+.done-row:hover .ago, .done-row:focus-visible .ago { display: none; }
+.done-row:focus-visible, .clear:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.missing .name, .missing .hint { color: var(--mu); }
+.missing img { opacity: .45; }
+
 /* Подвал: папка загрузок (клик открывает её) и настройки. */
 footer {
   display: flex;

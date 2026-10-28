@@ -14,6 +14,7 @@ const PATHS = {
   // Контурные — у карточки ошибки.
   error: 'M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0zM8 4.8v3.8M8 10.9v.1',
   retry: 'M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3',
+  find: 'M11 7A4 4 0 1 1 3 7a4 4 0 0 1 8 0zM10 10l3.5 3.5',
 };
 
 function icon(name) {
@@ -205,6 +206,54 @@ function updateRow(li, job) {
   toggle.disabled = !paused && (!started || Boolean(stage));
 }
 
+// "сейчас", "2 мин", "3 ч" — сколько прошло с конца загрузки.
+function agoText(at) {
+  const min = Math.floor((Date.now() - at) / 60000);
+  return min < 1 ? 'сейчас' : min < 60 ? `${min} мин` : `${Math.floor(min / 60)} ч`;
+}
+
+// "Готово": последние файлы сессии Firefox, новые сверху. Справа — сколько прошло, при наведении и фокусе —
+// "В Finder", клик показывает файл. Удалённый или перемещённый файл — серая строка с "Файл не найден".
+const doneRows = new Map(); // id → li
+
+function renderDone(list) {
+  $('done').hidden = !list.length;
+  const ids = new Set(list.map(item => item.id));
+  for (const [id, li] of doneRows) {
+    if (ids.has(id)) continue;
+    li.remove();
+    doneRows.delete(id);
+  }
+  const ul = $('done-list');
+  list.forEach((item, i) => {
+    const li = doneRows.get(item.id) ?? createDone(item);
+    li.querySelector('.ago').textContent = agoText(item.at);
+    if (li.dataset.missing !== String(item.missing)) {
+      li.dataset.missing = item.missing;
+      li.classList.toggle('missing', item.missing);
+      li.querySelector('.hint').replaceChildren(...(item.missing ? ['Файл не найден'] : [icon('find'), 'В Finder']));
+    }
+    if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] ?? null);
+  });
+}
+
+function createDone({id, mode, name}) {
+  const li = el('li');
+  const button = el('button', 'done-row');
+  button.title = name;
+  const img = el('img');
+  img.src = iconPath(mode);
+  img.alt = MODES[mode].title;
+  const label = el('span', 'name');
+  label.textContent = name;
+  button.append(img, label, el('span', 'ago'), el('span', 'hint'));
+  // Панель не закрываем: Finder заберёт фокус и закроет её сам, а не найденный файл останется серой строкой.
+  button.addEventListener('click', () => send('reveal', {id}));
+  li.append(button);
+  doneRows.set(id, li);
+  return li;
+}
+
 // Отмена удаляет недокачанное, поэтому нужен второй клик в течение 3 с.
 function confirmCancel(button, id) {
   if (button.classList.contains('confirm')) {
@@ -222,8 +271,11 @@ function confirmCancel(button, id) {
 // Фон выгрузился (порт панели его не удерживает) — кнопки панели больше ничего бы не делали.
 port.onDisconnect.addListener(() => window.close());
 
+let lastDone = [];
+
 port.onMessage.addListener(state => {
   renderPage(state);
+  renderDone(lastDone = state.done);
   renderDownload(state);
   renderModes(state);
   renderJobs(state.jobs);
@@ -231,9 +283,13 @@ port.onMessage.addListener(state => {
   $('dir').title = state.dir;
 });
 
+// Без загрузок состояние не приходит — "2 мин" пересчитываем сами.
+setInterval(() => renderDone(lastDone), 30000);
+
 browser.tabs.query({active: true, currentWindow: true}).then(([tab]) => send('hello', {tabId: tab.id}));
 
 $('download').addEventListener('click', () => send('download'));
+$('clear-done').addEventListener('click', () => send('clear-done'));
 $('open-dir').addEventListener('click', () => {
   send('open-dir');
   window.close();

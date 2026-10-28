@@ -1,29 +1,38 @@
 // Фон: клик по кнопке → помощник (native messaging) → yt-dlp.
 // Пока порт к помощнику открыт, Firefox не усыпляет фоновую страницу,
 // поэтому состояние загрузок держим просто в памяти.
-// Ошибки порт не держат, поэтому живут в storage.session: фон без загрузок уснёт, а карточки и бейдж "!" останутся.
-// Пока есть загрузки или непросмотренные ошибки, клик по кнопке вместо скачивания открывает панель (popup.html).
+// Ошибки и список "Готово" порт не держат, поэтому живут в storage.session: фон без загрузок уснёт, а карточки,
+// бейдж "!" и готовые файлы останутся до выхода из Firefox.
+// Пока есть загрузки или непросмотренные ошибки, клик по кнопке вместо скачивания открывает панель (popup.html);
+// без них панель открывает пункт меню кнопки "Открыть панель".
 
 let port = null;
 let seq = 0;
 let idleTimer = null;
+let panelWanted = false; // "Открыть панель": панель назначена кнопке, пока Firefox её открывает
 const pending = new Map(); // reqId → {resolve, reject}
 const jobs = new Map(); // id → {url, mode, title, dir, tabId, started, paused, ...поля PROGRESS_FIELDS}
 const failed = new Map(); // id → {id, url, mode, title, tabId, error, seen}: неудавшиеся загрузки, карточки в панели
+const done = []; // {id, file, mode, title, at, missing}: готовые файлы, новые сверху — список "Готово" в панели
 const popups = new Map(); // порт открытой панели → вкладка, для которой она открыта
 
 const FAILED_MAX = 10; // карточек ошибок в панели, старые уходят
+const DONE_MAX = 10;
 const ERROR_COLOR = '#c4302b'; // бейдж "!"
 
-// Ошибки прошлой жизни фона. Всё, что читает или пишет failed, сначала ждёт восстановления.
-const restored = browser.storage.session.get('failed')
-  .then(({failed: saved = []}) => saved.forEach(item => failed.has(item.id) || failed.set(item.id, item)))
-  .catch(e => log(`ошибки не восстановились: ${e.message}`));
+// Ошибки и "Готово" прошлой жизни фона. Всё, что читает или пишет failed и done, сначала ждёт восстановления.
+const restored = browser.storage.session.get(['failed', 'done'])
+  .then(({failed: saved = [], done: finished = []}) => {
+    saved.forEach(item => failed.has(item.id) || failed.set(item.id, item));
+    done.push(...finished);
+    done.splice(DONE_MAX);
+  })
+  .catch(e => log(`сессия не восстановилась: ${e.message}`));
 
-function saveFailed() {
+function saveSession() {
   restored
-    .then(() => browser.storage.session.set({failed: [...failed.values()]}))
-    .catch(e => log(`ошибки не сохранились: ${e.message}`));
+    .then(() => browser.storage.session.set({failed: [...failed.values()], done}))
+    .catch(e => log(`сессия не сохранилась: ${e.message}`));
 }
 
 const unseen = () => [...failed.values()].some(item => !item.seen);
@@ -126,6 +135,9 @@ function onJobEvent(msg) {
     for (const key of PROGRESS_FIELDS) job[key] = msg[key] ?? null;
   } else if (event === 'done') {
     jobs.delete(id);
+    done.unshift({id, file, mode: job.mode, title: job.title, at: Date.now(), missing: false});
+    done.splice(DONE_MAX);
+    saveSession();
     notify('Скачано', file.split('/').pop(), `reveal:${file}`);
   } else {
     fail(id, job, error);
@@ -140,7 +152,7 @@ function fail(id, job, error, heading = 'Не скачалось') {
   const {url, mode, title, tabId} = job;
   failed.set(id, {id, url, mode, title, tabId, error, seen: popups.size > 0});
   for (const old of [...failed.keys()].slice(0, -FAILED_MAX)) failed.delete(old);
-  saveFailed();
+  saveSession();
   notify(heading, `${title}\n${error}`);
 }
 
@@ -149,14 +161,67 @@ function markSeen() {
   const fresh = [...failed.values()].filter(item => !item.seen);
   if (!fresh.length) return;
   for (const item of fresh) item.seen = true;
-  saveFailed();
+  saveSession();
   refresh();
 }
 
 function dismiss(id) {
   if (!failed.delete(id)) return;
-  saveFailed();
+  saveSession();
   refresh();
+}
+
+// Файл из "Готово" могли удалить или переместить: такая строка в панели серая. Проверка — при открытии
+// панели и по клику; по клику найденный файл показывается в Finder.
+function markMissing(items, exists) {
+  const changed = items.filter((item, i) => item.missing !== !exists[i]);
+  changed.forEach(item => { item.missing = !item.missing; });
+  if (!changed.length) return;
+  saveSession();
+  refresh();
+}
+
+async function checkDone() {
+  if (!done.length) return;
+  const items = [...done];
+  try {
+    const {exists} = await request('exists', {paths: items.map(item => item.file)});
+    markMissing(items, exists);
+  } catch (e) {
+    log(`готово: проверка: ${e.message}`);
+  }
+}
+
+async function reveal(id) {
+  const item = done.find(entry => entry.id === id);
+  if (!item) return;
+  try {
+    const {exists} = await request('exists', {paths: [item.file]});
+    if (exists[0]) await request('reveal', {path: item.file});
+    markMissing([item], exists);
+  } catch (e) {
+    notify('Файл не показан', e.message);
+  }
+}
+
+function clearDone() {
+  done.length = 0;
+  saveSession();
+  refresh();
+}
+
+// "Открыть панель" из меню кнопки — и без загрузок, ради "Готово" и ошибок. Firefox до 149 открывает панель
+// только из обработчика действия пользователя, поэтому setPopup и openPopup — синхронно, без await между ними.
+// Закрытую панель refresh снимет с кнопки, если загрузок нет.
+function openPanel() {
+  panelWanted = true;
+  browser.action.setPopup({popup: 'popup.html'});
+  browser.action.openPopup()
+    .catch(e => notify('Панель не открылась', e.message))
+    .finally(() => {
+      panelWanted = false;
+      refresh();
+    });
 }
 
 // Кнопка показывает активную вкладку каждого окна. Значения ставим на окно, а не на вкладку:
@@ -187,7 +252,8 @@ async function refreshWindows() {
   const tabs = await browser.tabs.query({active: true});
   await Promise.all([
     // Без загрузок и новых ошибок панели нет и клик доходит до onClicked — скачивание одним кликом.
-    browser.action.setPopup({popup: jobs.size || unseen() ? 'popup.html' : ''}),
+    // Открытую панель кнопке оставляем до её закрытия.
+    browser.action.setPopup({popup: jobs.size || unseen() || popups.size || panelWanted ? 'popup.html' : ''}),
     ...tabs.map(tab => showTab(tab, settings)),
     ...[...popups].map(([p, tabId]) => sendState(p, tabId, settings)),
   ]);
@@ -272,7 +338,7 @@ async function begin(why, {url, mode, title, tabId}) {
   }
   const stale = [...failed.values()].filter(item => item.url === url && item.mode === mode);
   stale.forEach(item => failed.delete(item.id));
-  if (stale.length) saveFailed();
+  if (stale.length) saveSession();
   const id = crypto.randomUUID();
   jobs.set(id, {url, mode, title, dir, pct: null, tabId, started: false, paused: false});
   log(`${why}: ${mode} ${url} → ${id}`);
@@ -354,6 +420,7 @@ async function buildMenus() {
     browser.menus.create({...item, contexts: ['action']});
   }
   browser.menus.create({id: 'sep', type: 'separator', contexts: ['action']});
+  browser.menus.create({id: 'open-panel', title: 'Открыть панель', contexts: ['action']});
   browser.menus.create({id: 'open-dir', title: 'Открыть папку', contexts: ['action']});
 }
 
@@ -402,6 +469,7 @@ function openLog() {
 browser.menus.onClicked.addListener(info => {
   const id = String(info.menuItemId);
   if (id.startsWith('mode:')) browser.storage.local.set({mode: id.slice(5)});
+  else if (id === 'open-panel') openPanel();
   else if (id === 'open-dir') openDir();
 });
 
@@ -441,6 +509,8 @@ async function panelState(tabId, {mode: chosen, dir}) {
       })),
       ...[...failed.values()].map(({id, title, mode, error}) => ({id, title, mode, error, state: 'error'})),
     ],
+    // Альбом Bandcamp — папка: её имя.
+    done: done.map(({id, file, mode, at, missing}) => ({id, name: file.split('/').pop(), mode, at, missing})),
   };
 }
 
@@ -449,6 +519,7 @@ async function onPanelMessage(p, {cmd, tabId, id, mode}) {
     await restored;
     popups.set(p, tabId);
     markSeen();
+    checkDone();
     sendState(p, tabId, await getSettings());
   } else if (cmd === 'download') {
     const tab = await browser.tabs.get(popups.get(p)).catch(() => null);
@@ -465,6 +536,10 @@ async function onPanelMessage(p, {cmd, tabId, id, mode}) {
     dismiss(id);
   } else if (cmd === 'open-log') {
     openLog();
+  } else if (cmd === 'reveal') {
+    reveal(id);
+  } else if (cmd === 'clear-done') {
+    clearDone();
   } else if (cmd === 'mode' && MODES[mode] && !MODES[mode].site) {
     browser.storage.local.set({mode});
   } else if (cmd === 'open-dir') {
@@ -477,7 +552,10 @@ async function onPanelMessage(p, {cmd, tabId, id, mode}) {
 browser.runtime.onConnect.addListener(p => {
   if (p.name !== 'popup') return;
   p.onMessage.addListener(msg => onPanelMessage(p, msg));
-  p.onDisconnect.addListener(() => popups.delete(p));
+  p.onDisconnect.addListener(() => {
+    popups.delete(p);
+    refresh(); // без загрузок закрытая панель уходит с кнопки
+  });
 });
 
 browser.notifications.onClicked.addListener(id => {
