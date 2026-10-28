@@ -8,12 +8,7 @@
 </head>
 <body>
   <section>
-    <h2>Что скачивает кнопка</h2>
-    <div id="modes" class="modes"></div>
-  </section>
-
-  <section>
-    <h2>Папка</h2>
+    <h2><label for="dir">Папка</label></h2>
     <form id="dir-form" class="dir">
       <input id="dir" type="text" spellcheck="false" autocomplete="off" placeholder="~/Desktop">
       <button type="submit">Сохранить</button>
@@ -21,7 +16,23 @@
     <p id="dir-status" class="status"></p>
   </section>
 
-  <p id="host-status" class="status host"></p>
+  <section>
+    <h2 id="modes-head">Режим по умолчанию</h2>
+    <div id="modes" class="modes" role="radiogroup" aria-labelledby="modes-head"></div>
+    <p class="status">Mixcloud и Bandcamp включаются сами на своих сайтах.</p>
+  </section>
+
+  <section id="host" class="host checking" aria-live="polite">
+    <svg class="host-icon" viewBox="0 0 16 16" aria-hidden="true"><path id="host-icon"/></svg>
+    <div class="host-text">
+      <div id="host-title" class="host-title">Проверяю помощника…</div>
+      <div id="host-detail" class="host-detail"></div>
+    </div>
+    <div class="host-actions">
+      <button id="open-log" type="button" title="Журнал помощника в Консоли">Журнал</button>
+      <button id="ping" type="button">Проверить</button>
+    </div>
+  </section>
 
   <script src="common.js"></script>
   <script src="options.js"></script>

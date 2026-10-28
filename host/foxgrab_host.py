@@ -9,6 +9,7 @@ import hashlib
 import json
 import logging
 import os
+import platform
 import re
 import shutil
 import signal
@@ -352,6 +353,16 @@ def stop(job, why):
         halt(proc, why)
 
 
+def version(program, pattern, flag='--version'):
+    """Версия программы из первой строки её вывода; программы нет или вывод не тот — None."""
+    try:
+        out = subprocess.run([program, flag], capture_output=True, text=True, env=ENV, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    found = re.match(pattern, out)
+    return found[1] if found else None
+
+
 def handle(msg):
     cmd = msg.get('cmd')
     for line in msg.get('trace') or []:
@@ -360,11 +371,12 @@ def handle(msg):
         log.info('команда %s', cmd)
     try:
         if cmd == 'ping':
-            try:
-                out = subprocess.run(['yt-dlp', '--version'], capture_output=True, text=True, env=ENV)
-            except FileNotFoundError:
+            # Карточка помощника в настройках. Без yt-dlp — ошибка, как и раньше: настройки 1.3 ждут только ytdlp.
+            ytdlp = version('yt-dlp', r'(\S+)')
+            if not ytdlp:
                 raise ValueError(NO_YTDLP)
-            result = {'ytdlp': out.stdout.strip() or 'не найден'}
+            result = {'ytdlp': ytdlp, 'ffmpeg': version('ffmpeg', r'ffmpeg version (\S+)', '-version'),
+                      'deno': version('deno', r'deno (\S+)'), 'python': platform.python_version()}
         elif cmd == 'check_dir':
             result = {'path': resolve_dir(msg.get('dir'))}
         elif cmd == 'download':

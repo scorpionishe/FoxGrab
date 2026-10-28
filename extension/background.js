@@ -567,7 +567,7 @@ browser.notifications.onClicked.addListener(id => {
 
 // Страница настроек ходит к помощнику через фон, чтобы порт был один.
 browser.runtime.onMessage.addListener(msg => {
-  if (msg?.cmd === 'ping' || msg?.cmd === 'check_dir') return request(msg.cmd, msg);
+  if (['ping', 'check_dir', 'open-log'].includes(msg?.cmd)) return request(msg.cmd, msg);
 });
 
 // Фон просыпается и без onStartup (событие после выгрузки). Панель, назначенная кнопке, переживает
