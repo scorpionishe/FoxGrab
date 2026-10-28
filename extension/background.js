@@ -7,7 +7,7 @@ let port = null;
 let seq = 0;
 let idleTimer = null;
 const pending = new Map(); // reqId → {resolve, reject}
-const jobs = new Map(); // id → {url, mode, title, dir, pct, tabId, started, paused}
+const jobs = new Map(); // id → {url, mode, title, dir, tabId, started, paused, ...поля PROGRESS_FIELDS}
 const popups = new Map(); // порт открытой панели → вкладка, для которой она открыта
 
 // Диагностика: строки уходят в журнал помощника (~/Library/Logs/FoxGrab/host.log)
@@ -101,11 +101,12 @@ function onHostMessage(msg) {
   scheduleIdle();
 }
 
-function onJobEvent({event, job: id, pct, file, error}) {
+function onJobEvent(msg) {
+  const {event, job: id, file, error} = msg;
   const job = jobs.get(id);
   if (!job) return;
   if (event === 'progress') {
-    job.pct = pct;
+    for (const key of PROGRESS_FIELDS) job[key] = msg[key] ?? null;
   } else {
     jobs.delete(id);
     if (event === 'done') notify('Скачано', file.split('/').pop(), `reveal:${file}`);
@@ -147,7 +148,7 @@ async function refreshWindows() {
   ]);
 }
 
-const progress = job => (job.paused ? '⏸ ' : '') + (job.pct == null ? '…' : `${job.pct}%`);
+const progress = job => (job.paused ? '⏸ ' : '') + progressText(job);
 
 // Загрузки для подсказки и панели: начатые на вкладке сверху.
 function jobsFor(tabId) {
@@ -221,6 +222,8 @@ async function startDownload(tab) {
 async function run(id) {
   refresh();
   const job = jobs.get(id);
+  // После паузы этап и ETA прошлого запуска уже неверны; процент и байты остаются до первого события.
+  Object.assign(job, {stage: null, eta: null});
   try {
     await request('download', {job: id, mode: job.mode, url: job.url, dir: job.dir});
     job.started = true;
@@ -353,7 +356,7 @@ async function panelState(tabId, {mode: chosen, dir}) {
     dir,
     current: current ? {id: current[0], paused: current[1].paused} : null,
     jobs: jobsFor(tabId).map(([id, job]) => ({
-      id, title: job.title, mode: job.mode, pct: job.pct,
+      id, title: job.title, mode: job.mode, ...Object.fromEntries(PROGRESS_FIELDS.map(key => [key, job[key] ?? null])),
       started: job.started, paused: job.paused, own: job.tabId === tabId,
     })),
   };

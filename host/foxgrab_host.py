@@ -77,6 +77,14 @@ STALE = 7 * 86400  # недокачанное, которое не трогал�
 
 NO_YTDLP = 'не найден yt-dlp: brew install yt-dlp'
 
+# Строка прогресса: процент, номер ролика в списке и их число, скачано байт, размер, оценка размера, осталось секунд.
+# Неизвестное поле yt-dlp печатает как NA.
+PROGRESS = ('download:FGPCT %(progress._percent_str)s %(info.playlist_autonumber)s %(info.n_entries)s '
+            '%(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.eta)s')
+# Этапы после скачивания — по строкам постобработчиков yt-dlp; расширение показывает их вместо процента.
+STAGES = {'[Merger]': 'merge', '[FixupM3u8]': 'merge', '[ExtractAudio]': 'audio',
+          '[EmbedThumbnail]': 'tags', '[Metadata]': 'tags'}
+
 lock = threading.Lock()
 running = {}  # job → yt-dlp
 
@@ -193,12 +201,26 @@ def watch(job, proc, tmp):
                 pass  # Firefox уже закрыл порт
 
 
-def percent(fields):
-    """Процент из строки FGPCT; в альбоме — по всему альбому: "45.3% 03 13" → (2 + 0.453) / 13."""
+def number(text):
+    """Целое из поля строки прогресса; NA и прочее нечисловое — None."""
+    try:
+        return int(float(text))
+    except ValueError:
+        return None
+
+
+def progress(fields):
+    """Строка FGPCT (без метки) → поля события progress. В альбоме процент — по всему альбому:
+    "45.3% 03 13" → (2 + 0.453) / 13, а item/items — номер трека и их число; байты и ETA — текущего трека.
+    total — размер, а если yt-dlp его не знает (HLS) — оценка, тогда estimate."""
     pct = float(fields[0].rstrip('%'))
-    if len(fields) == 3 and fields[1].isdigit() and fields[2].isdigit() and int(fields[2]) > 1:
-        pct = ((int(fields[1]) - 1) * 100 + pct) / int(fields[2])
-    return int(pct)
+    item, items, done, total, guess, eta = (number(f) for f in (fields[1:7] + ['NA'] * 6)[:6])
+    if item and items and items > 1:
+        pct = ((item - 1) * 100 + pct) / items
+    else:
+        item = items = None
+    return {'pct': int(pct), 'done': done, 'total': total or guess, 'estimate': not total and bool(guess),
+            'eta': eta, 'item': item, 'items': items}
 
 
 def follow(job, proc, tmp):
@@ -206,18 +228,24 @@ def follow(job, proc, tmp):
     errors = []
     reader = threading.Thread(target=lambda: errors.extend(proc.stderr), daemon=True)
     reader.start()
-    files, last = [], -1
+    files, sent, sent_at, stage = [], None, 0, None
     for line in proc.stdout:
         if line.startswith('FGPCT'):
             try:
-                pct = percent(line.split()[1:])
+                state = progress(line.split()[1:])
             except (IndexError, ValueError):
                 continue
-            if pct != last:
-                last = pct
-                send({'event': 'progress', 'job': job, 'pct': pct})
+            stage = None  # следующий трек альбома после конвертации предыдущего
+            now = time.monotonic()
+            # Событие — при смене процента или трека, а без них раз в секунду: размер и ETA меняются всё время.
+            if sent is None or (state['pct'], state['item']) != (sent['pct'], sent['item']) or now - sent_at >= 1:
+                sent, sent_at = state, now
+                send({'event': 'progress', 'job': job, **state})
         elif line.startswith('FGFILE '):
             files.append(line[7:].rstrip('\n'))
+        elif STAGES.get(line.split(' ', 1)[0], stage) != stage:
+            stage = STAGES[line.split(' ', 1)[0]]
+            send({'event': 'progress', 'job': job, **(sent or {'pct': None}), 'stage': stage})
     # Альбом — несколько файлов: в уведомлении и в Finder их папка.
     file = (files[0] if len(files) == 1 else os.path.commonpath(files)) if files else None
     proc.wait()
@@ -257,7 +285,7 @@ def download(msg):
     # Ссылку "ролик + плейлист" --no-playlist сводит к самому ролику. Альбом Bandcamp — целиком.
     playlist = [] if is_album(mode, target) else ['--no-playlist', '--playlist-items', '1']
     args = ['yt-dlp', *playlist, '--newline', '--progress',
-            '--progress-template', 'download:FGPCT %(progress._percent_str)s %(info.playlist_autonumber)s %(info.n_entries)s',
+            '--progress-template', PROGRESS,
             *paths, *mode_args(mode, target), '--', target]
     try:
         # errors='replace': один не-UTF-8 байт в выводе (имя файла, строка ffmpeg) не должен ронять наблюдение.

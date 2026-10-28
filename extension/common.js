@@ -26,6 +26,39 @@ const MODES = {
 
 const DEFAULTS = {mode: 'video', dir: '~/Desktop'};
 
+// Поля прогресса загрузки от помощника (с 1.4): pct; done/total — байты, estimate — total оценочный;
+// eta — секунд до конца; item/items — трек альбома; stage — этап после скачивания. Старый помощник шлёт только pct.
+const PROGRESS_FIELDS = ['pct', 'done', 'total', 'estimate', 'eta', 'item', 'items', 'stage'];
+
+const STAGE_TEXT = {merge: 'Склейка дорожек…', audio: 'Конвертация в mp3…', tags: 'Обложка и теги…'};
+
+// Размеры как в Finder (1000, не 1024); единица — по размеру целого: "288 из 465 МБ", "1,2 из 2,4 ГБ".
+function sizeText(done, total, estimate) {
+  const giga = total >= 1e9;
+  const fmt = bytes => giga ? (bytes / 1e9).toFixed(1).replace('.', ',') : String(Math.round(bytes / 1e6));
+  return `${fmt(done ?? 0)} из ${estimate ? '≈' : ''}${fmt(total)} ${giga ? 'ГБ' : 'МБ'}`;
+}
+
+// 41 → "0:41", 3725 → "1:02:05".
+function durationText(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor(sec / 60) % 60;
+  const s = String(sec % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+// Прогресс одной строкой: "62% · 288 из 465 МБ · ещё 0:41", "Трек 4 из 11 · 30%", "Склейка дорожек…".
+// На паузе без ETA: докачка начнётся неизвестно когда.
+function progressText({pct, done, total, estimate, eta, item, items, stage, paused}) {
+  if (stage && !paused) return STAGE_TEXT[stage] ?? '…';
+  const parts = [];
+  if (items) parts.push(`Трек ${item} из ${items}`);
+  parts.push(pct == null ? '…' : `${pct}%`);
+  if (!items && total) parts.push(sizeText(done, total, estimate));
+  if (!items && !paused && eta != null) parts.push(`ещё ${durationText(eta)}`);
+  return parts.join(' · ');
+}
+
 const iconPath = mode => `icons/${mode}.svg`;
 
 const isPage = (url = '') => /^https?:\/\//.test(url);
