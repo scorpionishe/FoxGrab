@@ -77,6 +77,27 @@ STALE = 7 * 86400  # недокачанное, которое не трогал�
 
 NO_YTDLP = 'не найден yt-dlp: brew install yt-dlp'
 
+# Частые причины ошибок yt-dlp — человеческими словами для панели и уведомления; полный текст остаётся в журнале.
+# Порядок важен: "Sign in to confirm your age" и "Private video. Sign in…" — раньше общего "войди".
+REASONS = [
+    (r'confirm your age|age-restricted|inappropriate for some users',
+     'YouTube просит подтвердить возраст: войди в аккаунт YouTube в Firefox'),
+    (r'not a bot', 'YouTube принял за бота: войди в аккаунт YouTube в Firefox'),
+    (r'members-only|members on level|join this channel', 'видео только для спонсоров канала'),
+    (r'private video', 'видео закрыто автором'),
+    (r'sign in|log ?in|cookies for the authentication', 'сайт просит войти: войди в аккаунт в Firefox'),
+    (r'ffmpeg (is )?not (installed|found)', 'не найден ffmpeg: brew install ffmpeg'),
+    (r'unsupported url', 'сайт не поддерживается yt-dlp'),
+    (r'geo restriction|not available (in|from) your (country|location)|available in your country',
+     'видео недоступно из этой страны'),
+    (r"content isn't available, try again later|rate-limited", 'YouTube временно ограничил загрузки: повтори через час'),
+    (r'video unavailable|has been removed|no longer available', 'видео удалено или недоступно'),
+    (r'http error 403', 'сайт отказал в доступе (HTTP 403): повтори или обнови yt-dlp'),
+    (r'no space left|disk quota exceeded', 'не хватило места на диске'),
+    (r'nodename nor servname|name resolution|timed out|connection (refused|reset)|network is unreachable',
+     'нет связи с сайтом'),
+]
+
 # Строка прогресса: процент, номер ролика в списке и их число, скачано байт, размер, оценка размера, осталось секунд.
 # Неизвестное поле yt-dlp печатает как NA.
 PROGRESS = ('download:FGPCT %(progress._percent_str)s %(info.playlist_autonumber)s %(info.n_entries)s '
@@ -147,7 +168,9 @@ def latest_release(url):
         raise ValueError('страница артиста не ответила за минуту')
     release = out.stdout.strip().splitlines()[-1:]
     if out.returncode or not release:
-        raise ValueError(f'на странице артиста не нашлось релизов: {explain(out.stderr.splitlines(), out.returncode)}')
+        error = explain(out.stderr.splitlines(), out.returncode)
+        log.info('страница артиста %s: %s', url, error)
+        raise ValueError(f'на странице артиста не нашлось релизов: {human(error)}')
     return release[0]
 
 
@@ -180,6 +203,11 @@ def explain(lines, code):
     text = (errors or [l for l in lines if l.strip()] or [f'yt-dlp завершился с кодом {code}'])[-1]
     text = re.sub(r'^ERROR:\s*(\[[^\]]+\]\s*[\w-]+:\s*)?', '', text.strip())
     return text[:300]
+
+
+def human(text):
+    """Причина ошибки для расширения: частая — человеческими словами (REASONS), остальное — как есть."""
+    return next((reason for pattern, reason in REASONS if re.search(pattern, text, re.I)), text)
 
 
 def watch(job, proc, tmp):
@@ -265,8 +293,9 @@ def follow(job, proc, tmp):
         log.info('%s: yt-dlp ничего не сохранил (%.0f с)', job, took)
         send({'event': 'error', 'job': job, 'error': 'yt-dlp ничего не сохранил'})
     else:
-        log.info('%s: yt-dlp завершился с кодом %s за %.0f с: %s', job, proc.returncode, took, explain(errors, proc.returncode))
-        send({'event': 'error', 'job': job, 'error': explain(errors, proc.returncode)})
+        error = explain(errors, proc.returncode)
+        log.info('%s: yt-dlp завершился с кодом %s за %.0f с: %s', job, proc.returncode, took, error)
+        send({'event': 'error', 'job': job, 'error': human(error)})
 
 
 def download(msg):
@@ -352,6 +381,10 @@ def handle(msg):
             result = {}
         elif cmd == 'reveal':
             subprocess.run(['open', '-R', msg['path']], check=True)
+            result = {}
+        elif cmd == 'open-log':
+            # "Журнал" на карточке ошибки: Консоль показывает журнал целиком и дописывает новые строки.
+            subprocess.run(['open', '-a', 'Console', LOG_FILE], check=True)
             result = {}
         else:
             raise ValueError(f'неизвестная команда: {cmd}')

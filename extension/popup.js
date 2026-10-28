@@ -1,4 +1,4 @@
-// Панель кнопки: пока идут загрузки, клик по кнопке открывает её вместо скачивания.
+// Панель кнопки: пока идут загрузки или есть непросмотренные ошибки, клик по кнопке открывает её вместо скачивания.
 // Состояние присылает фон при каждом изменении, команды уходят в фон по тому же порту.
 // Названия загрузок — заголовки чужих страниц, поэтому только textContent, не innerHTML.
 
@@ -11,6 +11,9 @@ const PATHS = {
   pause: 'M3 2h3.5v12H3zM9.5 2H13v12H9.5z',
   resume: 'M4 2v12l10-6z',
   cancel: 'M3.3 2.2 8 6.9l4.7-4.7 1.1 1.1L9.1 8l4.7 4.7-1.1 1.1L8 9.1l-4.7 4.7-1.1-1.1L6.9 8 2.2 3.3z',
+  // Контурные — у карточки ошибки.
+  error: 'M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0zM8 4.8v3.8M8 10.9v.1',
+  retry: 'M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3',
 };
 
 function icon(name) {
@@ -103,22 +106,53 @@ function moveMode(event, key, keys) {
 }
 
 // Строки загрузок живут между обновлениями: иначе каждый процент сбрасывал бы подтверждение отмены.
+// Загрузка, ставшая ошибкой, сохраняет id, но её строка заменяется карточкой.
 const rows = new Map(); // id → li
 
 function renderJobs(list) {
-  const ids = new Set(list.map(job => job.id));
+  const byId = new Map(list.map(job => [job.id, job]));
   for (const [id, li] of rows) {
-    if (ids.has(id)) continue;
+    const job = byId.get(id);
+    if (job && li.classList.contains('failed') === (job.state === 'error')) continue;
     li.remove();
     rows.delete(id);
   }
   $('jobs-head').textContent = list.length ? `Загрузки · ${list.length}` : 'Загрузок нет';
   const ul = $('jobs');
   list.forEach((job, i) => {
-    const li = rows.get(job.id) ?? createRow(job);
-    updateRow(li, job);
+    const li = rows.get(job.id) ?? (job.state === 'error' ? createFailed(job) : createRow(job));
+    if (job.state !== 'error') updateRow(li, job);
     if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] ?? null);
   });
+}
+
+// Карточка неудавшейся загрузки: название, причина, "Повторить" (тот же адрес и режим, недокачанное
+// помощник возьмёт из своей временной папки), "Журнал" помощника, "Скрыть". Не меняется — только создаётся.
+function createFailed({id, title, error}) {
+  const li = el('li', 'failed');
+  const name = el('span', 'title');
+  name.textContent = title;
+  name.title = title;
+  const reason = el('span', 'reason');
+  reason.textContent = error.charAt(0).toUpperCase() + error.slice(1);
+  reason.title = reason.textContent;
+  const retry = el('button', 'retry');
+  retry.append(icon('retry'), 'Повторить');
+  retry.addEventListener('click', () => send('retry', {id}));
+  const log = el('button');
+  log.textContent = 'Журнал';
+  log.title = 'Журнал помощника: подробности ошибки';
+  log.addEventListener('click', () => send('open-log'));
+  const hide = el('button');
+  hide.textContent = 'Скрыть';
+  hide.addEventListener('click', () => send('dismiss', {id}));
+  const actions = el('div', 'failed-actions');
+  actions.append(retry, log, hide);
+  const body = el('div', 'failed-body');
+  body.append(name, reason, actions);
+  li.append(icon('error'), body);
+  rows.set(id, li);
+  return li;
 }
 
 function createRow({id, mode}) {

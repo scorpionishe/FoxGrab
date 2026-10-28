@@ -1,14 +1,32 @@
 // Фон: клик по кнопке → помощник (native messaging) → yt-dlp.
 // Пока порт к помощнику открыт, Firefox не усыпляет фоновую страницу,
 // поэтому состояние загрузок держим просто в памяти.
-// Пока есть загрузки, клик по кнопке вместо скачивания открывает панель (popup.html) управления ими.
+// Ошибки порт не держат, поэтому живут в storage.session: фон без загрузок уснёт, а карточки и бейдж "!" останутся.
+// Пока есть загрузки или непросмотренные ошибки, клик по кнопке вместо скачивания открывает панель (popup.html).
 
 let port = null;
 let seq = 0;
 let idleTimer = null;
 const pending = new Map(); // reqId → {resolve, reject}
 const jobs = new Map(); // id → {url, mode, title, dir, tabId, started, paused, ...поля PROGRESS_FIELDS}
+const failed = new Map(); // id → {id, url, mode, title, tabId, error, seen}: неудавшиеся загрузки, карточки в панели
 const popups = new Map(); // порт открытой панели → вкладка, для которой она открыта
+
+const FAILED_MAX = 10; // карточек ошибок в панели, старые уходят
+const ERROR_COLOR = '#c4302b'; // бейдж "!"
+
+// Ошибки прошлой жизни фона. Всё, что читает или пишет failed, сначала ждёт восстановления.
+const restored = browser.storage.session.get('failed')
+  .then(({failed: saved = []}) => saved.forEach(item => failed.has(item.id) || failed.set(item.id, item)))
+  .catch(e => log(`ошибки не восстановились: ${e.message}`));
+
+function saveFailed() {
+  restored
+    .then(() => browser.storage.session.set({failed: [...failed.values()]}))
+    .catch(e => log(`ошибки не сохранились: ${e.message}`));
+}
+
+const unseen = () => [...failed.values()].some(item => !item.seen);
 
 // Диагностика: строки уходят в журнал помощника (~/Library/Logs/FoxGrab/host.log)
 // вместе с ближайшей командой — так видно сбои, которые случились до или без помощника.
@@ -23,6 +41,7 @@ const OTHERS_COLOR = '#6b6875'; // бейдж "↓N" на вкладках бе�
 function hostError(error) {
   if (!error) return 'помощник завершился';
   if (/No such native application/i.test(error.message)) return 'помощник не установлен: запусти install.sh';
+  if (/unexpected error/i.test(error.message)) return 'Firefox не смог связаться с помощником, повтори';
   return error.message;
 }
 
@@ -47,9 +66,7 @@ function connect() {
     // работавший помощник, поднимаем новый. Помощник, не ответивший ни разу, не перезапускаем — неисправный
     // крутился бы так по кругу; тогда загрузка на паузе может забыться, недокачанное докачает повторный клик.
     for (const [id, job] of jobs) {
-      if (!job.started) continue;
-      jobs.delete(id);
-      notify('Не скачалось', `${job.title}\n${reason}`);
+      if (job.started) fail(id, job, reason);
     }
     if (p.answered && [...jobs.values()].some(job => job.paused)) connect();
     refresh();
@@ -107,11 +124,38 @@ function onJobEvent(msg) {
   if (!job) return;
   if (event === 'progress') {
     for (const key of PROGRESS_FIELDS) job[key] = msg[key] ?? null;
-  } else {
+  } else if (event === 'done') {
     jobs.delete(id);
-    if (event === 'done') notify('Скачано', file.split('/').pop(), `reveal:${file}`);
-    else notify('Не скачалось', `${job.title}\n${error}`);
+    notify('Скачано', file.split('/').pop(), `reveal:${file}`);
+  } else {
+    fail(id, job, error);
   }
+  refresh();
+}
+
+// Неудавшаяся загрузка остаётся в панели карточкой с причиной, пока её не скроют или не повторят.
+// Бейдж "!" — пока её не показала панель; открытая панель показывает сразу. Уведомление — как и раньше.
+function fail(id, job, error, heading = 'Не скачалось') {
+  jobs.delete(id);
+  const {url, mode, title, tabId} = job;
+  failed.set(id, {id, url, mode, title, tabId, error, seen: popups.size > 0});
+  for (const old of [...failed.keys()].slice(0, -FAILED_MAX)) failed.delete(old);
+  saveFailed();
+  notify(heading, `${title}\n${error}`);
+}
+
+// Панель показала ошибки: бейдж "!" снимается, и без загрузок клик снова качает сразу.
+function markSeen() {
+  const fresh = [...failed.values()].filter(item => !item.seen);
+  if (!fresh.length) return;
+  for (const item of fresh) item.seen = true;
+  saveFailed();
+  refresh();
+}
+
+function dismiss(id) {
+  if (!failed.delete(id)) return;
+  saveFailed();
   refresh();
 }
 
@@ -138,11 +182,12 @@ function refresh() {
 }
 
 async function refreshWindows() {
+  await restored;
   const settings = await getSettings();
   const tabs = await browser.tabs.query({active: true});
   await Promise.all([
-    // Без загрузок панели нет и клик доходит до onClicked — скачивание одним кликом.
-    browser.action.setPopup({popup: jobs.size ? 'popup.html' : ''}),
+    // Без загрузок и новых ошибок панели нет и клик доходит до onClicked — скачивание одним кликом.
+    browser.action.setPopup({popup: jobs.size || unseen() ? 'popup.html' : ''}),
     ...tabs.map(tab => showTab(tab, settings)),
     ...[...popups].map(([p, tabId]) => sendState(p, tabId, settings)),
   ]);
@@ -156,9 +201,10 @@ function jobsFor(tabId) {
   return [...all.filter(([, job]) => job.tabId === tabId), ...all.filter(([, job]) => job.tabId !== tabId)];
 }
 
-// Бейдж: прогресс загрузки, начатой на этой вкладке (2 символа: без "%" и не больше 99 —
+// Бейдж: "!" — есть ошибка, которую панель ещё не показала (на всех вкладках, важнее прогресса);
+// прогресс загрузки, начатой на этой вкладке (2 символа: без "%" и не больше 99 —
 // 100% yt-dlp отдаёт до склейки и конвертации), "II" — она на паузе; на других вкладках — "↓<число загрузок>".
-// Подсказка: режим и папка, ниже — полный прогресс всех загрузок, свои сверху.
+// Подсказка: режим и папка, ниже — полный прогресс всех загрузок, свои сверху, и ошибки.
 async function showTab(tab, {mode: chosen, dir}) {
   const {id: tabId, windowId, url} = tab;
   const own = [...jobs.values()].filter(job => job.tabId === tabId);
@@ -167,7 +213,10 @@ async function showTab(tab, {mode: chosen, dir}) {
 
   let text = '';
   let color = OTHERS_COLOR;
-  if (own.length) {
+  if (unseen()) {
+    text = '!';
+    color = ERROR_COLOR;
+  } else if (own.length) {
     const last = own.at(-1);
     text = last.paused ? 'II' : last.pct == null ? '…' : String(Math.min(last.pct, 99));
     color = MODES[last.mode].badge;
@@ -176,14 +225,17 @@ async function showTab(tab, {mode: chosen, dir}) {
   }
 
   const head = isPage(url) ? `FoxGrab: ${MODES[mode].title} → ${dir}` : 'FoxGrab: на этой странице нечего скачивать';
-  const lines = jobsFor(tabId).map(([, job]) => `${progress(job)} · ${job.title}`);
+  const lines = [
+    ...jobsFor(tabId).map(([, job]) => `${progress(job)} · ${job.title}`),
+    ...[...failed.values()].map(item => `Ошибка · ${item.title}`),
+  ];
   await Promise.all([
     browser.action.setIcon({windowId, path: iconPath(mode)}),
     browser.action.setBadgeText({windowId, text}),
     browser.action.setBadgeBackgroundColor({windowId, color}),
     browser.action.setTitle({windowId, title: [head, ...lines].join('\n')}),
-    // На служебной странице скачивать нечего, но панель загрузок открываться должна.
-    isPage(url) || jobs.size ? browser.action.enable(tabId) : browser.action.disable(tabId),
+    // На служебной странице скачивать нечего, но панель загрузок и ошибок открываться должна.
+    isPage(url) || jobs.size || unseen() ? browser.action.enable(tabId) : browser.action.disable(tabId),
   ]);
 }
 
@@ -198,24 +250,38 @@ function cleanTitle(title = '') {
 }
 
 async function startDownload(tab) {
-  const {mode: chosen, dir} = await getSettings();
+  const {mode: chosen} = await getSettings();
   const url = tab.url || '';
   if (!isPage(url)) {
     notify('Нечего скачивать', 'На этой вкладке нет страницы с видео или звуком.');
     return;
   }
-  const mode = modeFor(url, chosen);
+  begin('клик', {url, mode: modeFor(url, chosen), title: cleanTitle(tab.title) || url, tabId: tab.id});
+}
+
+// Новая загрузка — по клику или "Повторить" на карточке ошибки. Карточка той же страницы в том же режиме
+// уходит: вместо неё идёт загрузка, а недокачанное помощник возьмёт из своей временной папки.
+async function begin(why, {url, mode, title, tabId}) {
+  const {dir} = await getSettings();
+  await restored;
   for (const [id, job] of jobs) {
     if (job.url !== url || job.mode !== mode) continue;
     if (job.paused) resume(id);
     else notify('Уже скачивается', `${job.title}\nПауза и отмена — в панели по клику на кнопку`);
     return;
   }
+  const stale = [...failed.values()].filter(item => item.url === url && item.mode === mode);
+  stale.forEach(item => failed.delete(item.id));
+  if (stale.length) saveFailed();
   const id = crypto.randomUUID();
-  const title = cleanTitle(tab.title) || url;
-  jobs.set(id, {url, mode, title, dir, pct: null, tabId: tab.id, started: false, paused: false});
-  log(`клик: ${mode} ${url} → ${id}`);
+  jobs.set(id, {url, mode, title, dir, pct: null, tabId, started: false, paused: false});
+  log(`${why}: ${mode} ${url} → ${id}`);
   run(id);
+}
+
+function retry(id) {
+  const item = failed.get(id);
+  if (item) begin('повтор', item);
 }
 
 // Запуск и продолжение после паузы: недокачанное yt-dlp берёт из своей временной папки.
@@ -230,9 +296,9 @@ async function run(id) {
     refresh(); // пауза доступна сразу, а не с первого процента
   } catch (e) {
     log(`${id}: не запустилась: ${e.message}`);
-    if (!jobs.delete(id)) return; // отменили, пока запускалась
+    if (!jobs.has(id)) return; // отменили, пока запускалась
+    fail(id, job, e.message, 'Не запустилось');
     refresh();
-    notify('Не запустилось', `${job.title}\n${e.message}`);
     scheduleIdle();
   }
 }
@@ -329,6 +395,10 @@ async function openDir() {
   request('open', {dir}).catch(e => notify('Папка не открылась', e.message));
 }
 
+function openLog() {
+  request('open-log').catch(e => notify('Журнал не открылся', e.message));
+}
+
 browser.menus.onClicked.addListener(info => {
   const id = String(info.menuItemId);
   if (id.startsWith('mode:')) browser.storage.local.set({mode: id.slice(5)});
@@ -346,7 +416,9 @@ function sendState(p, tabId, settings) {
 // Домен без www для шапки панели; у служебной страницы — пусто.
 const hostOf = url => isPage(url) ? new URL(url).hostname.replace(/^www\./, '') : '';
 
+// Список панели: загрузки (свои сверху), за ними ошибки — с state: 'error' и причиной.
 async function panelState(tabId, {mode: chosen, dir}) {
+  await restored;
   const tab = await browser.tabs.get(tabId).catch(() => null);
   const url = tab?.url || '';
   const mode = modeFor(url, chosen);
@@ -362,16 +434,21 @@ async function panelState(tabId, {mode: chosen, dir}) {
     site: siteMode(url) ?? null,
     dir,
     current: current ? {id: current[0], paused: current[1].paused} : null,
-    jobs: jobsFor(tabId).map(([id, job]) => ({
-      id, title: job.title, mode: job.mode, ...Object.fromEntries(PROGRESS_FIELDS.map(key => [key, job[key] ?? null])),
-      started: job.started, paused: job.paused, own: job.tabId === tabId,
-    })),
+    jobs: [
+      ...jobsFor(tabId).map(([id, job]) => ({
+        id, title: job.title, mode: job.mode, ...Object.fromEntries(PROGRESS_FIELDS.map(key => [key, job[key] ?? null])),
+        started: job.started, paused: job.paused, own: job.tabId === tabId,
+      })),
+      ...[...failed.values()].map(({id, title, mode, error}) => ({id, title, mode, error, state: 'error'})),
+    ],
   };
 }
 
 async function onPanelMessage(p, {cmd, tabId, id, mode}) {
   if (cmd === 'hello') {
+    await restored;
     popups.set(p, tabId);
+    markSeen();
     sendState(p, tabId, await getSettings());
   } else if (cmd === 'download') {
     const tab = await browser.tabs.get(popups.get(p)).catch(() => null);
@@ -382,6 +459,12 @@ async function onPanelMessage(p, {cmd, tabId, id, mode}) {
     resume(id);
   } else if (cmd === 'cancel') {
     cancel(id);
+  } else if (cmd === 'retry') {
+    retry(id);
+  } else if (cmd === 'dismiss') {
+    dismiss(id);
+  } else if (cmd === 'open-log') {
+    openLog();
   } else if (cmd === 'mode' && MODES[mode] && !MODES[mode].site) {
     browser.storage.local.set({mode});
   } else if (cmd === 'open-dir') {
