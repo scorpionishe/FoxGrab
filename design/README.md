@@ -9,7 +9,7 @@
 | В · Умная кнопка | клик качает + панель на 4 с «Не то?», правила сайтов, меню по ссылкам, выбор для плейлистов | отклонён, идеи — в «Позже» |
 
 Макеты: [`mockups/redesign-a.html`](mockups/redesign-a.html) (кнопка «Светлая / тёмная», сегменты режима кликаются), снимки [`mockups/redesign-a-light.png`](mockups/redesign-a-light.png), [`mockups/redesign-a-dark.png`](mockups/redesign-a-dark.png).
-Токены: [`tokens.css`](tokens.css). План: [`PLAN.md`](PLAN.md), задачи — [`issues/`](issues/).
+Токены: [`extension/tokens.css`](../extension/tokens.css). План: [`PLAN.md`](PLAN.md), задачи — [`issues/`](issues/).
 Исходники канваса со всеми тремя вариантами — [`canvas/`](canvas/) (формат Claude Design, сами по себе не открываются; для истории).
 
 ![Вариант А](mockups/redesign-a-light.png)

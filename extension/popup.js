@@ -33,8 +33,8 @@ function el(tag, className = '') {
 // в том же режиме уже идёт — кнопка неактивна, а на паузе — продолжает его.
 function renderDownload({page, mode, current}) {
   const button = $('download');
-  const {title, color} = MODES[mode];
-  button.style.setProperty('--mode', color);
+  const {title} = MODES[mode];
+  button.style.setProperty('--mode-bg', `var(--${mode}-bg)`);
   button.disabled = !page || Boolean(current && !current.paused);
   button.textContent = !page ? 'На этой странице нечего скачивать'
     : !current ? `Скачать · ${title}`
@@ -54,7 +54,7 @@ function renderModes({chosen, site}) {
       const button = el('button', 'mode');
       button.dataset.mode = key;
       button.title = MODES[key].hint;
-      button.style.setProperty('--mode', MODES[key].color);
+      button.style.setProperty('--mode', `var(--${key}-fg)`);
       const img = el('img');
       img.src = iconPath(key);
       img.alt = '';
@@ -86,7 +86,7 @@ function renderJobs(list) {
 
 function createRow({id, mode}) {
   const li = el('li', 'job');
-  li.style.setProperty('--mode', MODES[mode].color);
+  li.style.setProperty('--mode', `var(--${mode}-fg)`);
   const bar = el('div', 'bar');
   bar.append(el('i'));
   const meter = el('div', 'meter');

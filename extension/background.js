@@ -169,7 +169,7 @@ async function showTab(tab, {mode: chosen, dir}) {
   if (own.length) {
     const last = own.at(-1);
     text = last.paused ? 'II' : last.pct == null ? '…' : String(Math.min(last.pct, 99));
-    color = MODES[last.mode].color;
+    color = MODES[last.mode].badge;
   } else if (others.length) {
     text = `↓${others.length}`;
   }

@@ -1,4 +1,4 @@
-/* FoxGrab — токены редизайна (вариант А). Подключать первым в popup.html и options.html. */
+/* FoxGrab — токены редизайна (design/README.md). Подключается первым в popup.html и options.html. */
 
 :root {
   color-scheme: light dark;

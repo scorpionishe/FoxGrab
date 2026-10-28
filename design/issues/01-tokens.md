@@ -1,8 +1,8 @@
 Редизайн: токены и общие стили
 
-Основа для остальных задач вехи. Спецификация — `design/README.md`, значения — `design/tokens.css`.
+Основа для остальных задач вехи. Спецификация — `design/README.md`, значения — `extension/tokens.css`.
 
-- [ ] `extension/tokens.css` из `design/tokens.css`, подключить первым в `popup.html` и `options.html`
+- [ ] `extension/tokens.css`, подключить первым в `popup.html` и `options.html`
 - [ ] Убрать дублирующиеся `:root`-переменные из `popup.css` и `options.css`
 - [ ] Цвет кнопки «Скачать»: `var(--<mode>-bg)` вместо `color-mix(… 75%, #000)`; полосы — `var(--<mode>-fg)`
 - [ ] Ключи переменных совпадают с ключами `MODES` (`video`, `mp3`, `thumb`, `mixcloud`, `bandcamp`)

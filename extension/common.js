@@ -3,21 +3,23 @@
 const HOST = 'foxgrab';
 
 // site — режим своего сайта: включается сам на его страницах и вручную не выбирается.
+// badge — фон бейджа кнопки, совпадает с --<режим>-bg в tokens.css: белый текст на нём читается (≥ 4.5).
+// Остальные цвета режимов — переменные --<режим>-fg / --<режим>-bg в tokens.css.
 const MODES = {
-  video: {title: 'Видео', hint: 'mp4 до 1080p', color: '#e5322d'},
-  mp3: {title: 'MP3', hint: 'звук ролика в mp3', color: '#e88400'},
-  thumb: {title: 'Обложка', hint: 'превью ролика в jpg', color: '#13a07e'},
+  video: {title: 'Видео', hint: 'mp4 до 1080p', badge: '#b3261e'},
+  mp3: {title: 'MP3', hint: 'звук ролика в mp3', badge: '#a85f00'},
+  thumb: {title: 'Обложка', hint: 'превью ролика в jpg', badge: '#0b7a5f'},
   mixcloud: {
     title: 'Mixcloud',
     hint: 'включается сам на mixcloud.com: mp3 лучшего качества с обложкой, HOTR → "HOTR EP<номер>"',
-    color: '#6363ff',
+    badge: '#4646c8',
     site: /^https?:\/\/([\w-]+\.)?mixcloud\.com\//i,
   },
   // Свои домены артистов Bandcamp с мая 2026 не поддерживает и перенаправляет на *.bandcamp.com.
   bandcamp: {
     title: 'Bandcamp',
     hint: 'включается сам на bandcamp.com: mp3 с обложкой и метаданными; альбом — целиком, в папку "Исполнитель - Альбом"',
-    color: '#1da0c3',
+    badge: '#137a96',
     site: /^https?:\/\/([\w-]+\.)?bandcamp\.com\//i,
   },
 };
