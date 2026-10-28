@@ -9,12 +9,39 @@ body {
 
 button { font: inherit; color: inherit; }
 
+/* Страница вкладки: значок сайта (без него — глобус), заголовок, домен. */
+.page { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+
+.favicon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--sf);
+  color: var(--mu);
+}
+
+.favicon > * { grid-area: 1 / 1; }
+.favicon img { width: 16px; height: 16px; }
+.globe { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.favicon:has(img:not([hidden])) .globe { display: none; }
+
+.page-text { flex: 1; min-width: 0; }
+.page-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.page-host { font-size: 12px; color: var(--mu); }
+
 .download {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
-  padding: 9px 12px;
+  height: 36px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   /* --<режим>-bg из tokens.css: тёмный вариант цвета режима, белый текст на нём читается (≥ 4.5). */
   background: var(--mode-bg, var(--accent));
   color: #ffffff;
@@ -22,31 +49,50 @@ button { font: inherit; color: inherit; }
   cursor: pointer;
 }
 
+.download svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+.download:disabled svg { display: none; }
+
 .download:disabled {
   background: var(--tr);
   color: var(--mu);
   cursor: default;
 }
 
-.modes { display: flex; gap: 6px; margin-top: 8px; }
+/* Выбор режима — сегменты; на сайте со своим режимом (Mixcloud, Bandcamp) их нет. */
+.modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 8px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--sf);
+}
+
 .modes:empty { display: none; }
 
 .mode {
-  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 5px 6px;
-  border: 1px solid var(--bd);
-  border-radius: 6px;
-  background: none;
+  gap: 6px;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--mu);
   cursor: pointer;
 }
 
-.mode img { width: 15px; height: 15px; }
-.mode:hover { background: var(--hv); }
-.mode.on { border-color: var(--mode); box-shadow: 0 0 0 1px var(--mode); }
+.mode img { width: 14px; height: 14px; }
+.mode:hover { color: var(--tx); }
+.mode[aria-checked="true"] { background: var(--bg); color: var(--tx); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+.mode:focus-visible, .download:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.note { margin: 6px 0 0; font-size: 12px; color: var(--mu); }
+.note:empty { display: none; }
 
 .jobs {
   list-style: none;

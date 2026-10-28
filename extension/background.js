@@ -192,7 +192,7 @@ function notify(title, message, id) {
   id ? browser.notifications.create(id, options) : browser.notifications.create(options);
 }
 
-// "(3) Название - YouTube" → "Название": только для уведомлений, имя файла даёт yt-dlp.
+// "(3) Название - YouTube" → "Название": для уведомлений и панели, имя файла даёт yt-dlp.
 function cleanTitle(title = '') {
   return title.replace(/^\(\d+\)\s*/, '').replace(/\s+[-|–]\s+(YouTube|Mixcloud)$/i, '').trim();
 }
@@ -343,6 +343,9 @@ function sendState(p, tabId, settings) {
     .catch(e => log(`панель: ${e.message}`));
 }
 
+// Домен без www для шапки панели; у служебной страницы — пусто.
+const hostOf = url => isPage(url) ? new URL(url).hostname.replace(/^www\./, '') : '';
+
 async function panelState(tabId, {mode: chosen, dir}) {
   const tab = await browser.tabs.get(tabId).catch(() => null);
   const url = tab?.url || '';
@@ -350,6 +353,10 @@ async function panelState(tabId, {mode: chosen, dir}) {
   const current = [...jobs].find(([, job]) => job.url === url && job.mode === mode);
   return {
     page: isPage(url),
+    title: cleanTitle(tab?.title),
+    host: hostOf(url),
+    // Значок сайта: только http(s) и data:, служебные адреса (chrome:, moz-extension:) панели не показать.
+    favicon: /^(https?|data):/.test(tab?.favIconUrl ?? '') ? tab.favIconUrl : null,
     mode,
     chosen,
     site: siteMode(url) ?? null,

@@ -29,17 +29,37 @@ function el(tag, className = '') {
   return node;
 }
 
+// Шапка: значок сайта, заголовок и домен вкладки. Значок перезагружается, только когда он сменился:
+// состояние приходит на каждый процент.
+function renderPage({page, title, host, favicon, site}) {
+  const name = $('page-title');
+  name.textContent = title || host || (page ? '' : 'Служебная страница');
+  name.title = name.textContent;
+  $('page-host').textContent = site ? `${host} · режим сайта` : host;
+  const img = $('favicon');
+  if (img.dataset.src === (favicon ?? '')) return;
+  img.dataset.src = favicon ?? '';
+  img.hidden = !favicon;
+  if (favicon) img.src = favicon;
+  else img.removeAttribute('src');
+}
+
+// Битый значок — глобус вместо него.
+$('favicon').addEventListener('error', () => { $('favicon').hidden = true; });
+
 // Кнопка "Скачать" — для страницы активной вкладки; скачивание той же страницы
 // в том же режиме уже идёт — кнопка неактивна, а на паузе — продолжает его.
-function renderDownload({page, mode, current}) {
+// На сайте со своим режимом — "Скачать с Mixcloud", иначе "Скачать · Видео".
+function renderDownload({page, mode, site, current}) {
   const button = $('download');
-  const {title} = MODES[mode];
+  const {title, note} = MODES[mode];
   button.style.setProperty('--mode-bg', `var(--${mode}-bg)`);
   button.disabled = !page || Boolean(current && !current.paused);
-  button.textContent = !page ? 'На этой странице нечего скачивать'
-    : !current ? `Скачать · ${title}`
+  $('download-label').textContent = !page ? 'На этой странице нечего скачивать'
+    : !current ? (site ? `Скачать с ${title}` : `Скачать · ${title}`)
     : current.paused ? `Продолжить · ${title}`
     : 'Эта страница уже скачивается';
+  $('note').textContent = page ? note : '';
 }
 
 // Режимы на выбор; на сайте со своим режимом (Mixcloud, Bandcamp) выбирать нечего — ряда нет,
@@ -53,17 +73,33 @@ function renderModes({chosen, site}) {
     box.replaceChildren(...keys.map(key => {
       const button = el('button', 'mode');
       button.dataset.mode = key;
+      button.setAttribute('role', 'radio');
       button.title = MODES[key].hint;
-      button.style.setProperty('--mode', `var(--${key}-fg)`);
       const img = el('img');
       img.src = iconPath(key);
       img.alt = '';
       button.append(img, MODES[key].title);
       button.addEventListener('click', () => send('mode', {mode: key}));
+      button.addEventListener('keydown', event => moveMode(event, key, keys));
       return button;
     }));
   }
-  for (const button of box.children) button.classList.toggle('on', button.dataset.mode === chosen);
+  // Как у радиокнопок: в порядке Tab только выбранный сегмент, остальные — стрелками.
+  for (const button of box.children) {
+    const on = button.dataset.mode === chosen;
+    button.setAttribute('aria-checked', String(on));
+    button.tabIndex = on ? 0 : -1;
+  }
+}
+
+// Стрелки выбирают соседний режим и переводят на него фокус, по кругу.
+function moveMode(event, key, keys) {
+  const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const next = keys[(keys.indexOf(key) + step + keys.length) % keys.length];
+  send('mode', {mode: next});
+  $('modes').querySelector(`[data-mode="${next}"]`).focus();
 }
 
 // Строки загрузок живут между обновлениями: иначе каждый процент сбрасывал бы подтверждение отмены.
@@ -141,6 +177,7 @@ function confirmCancel(button, id) {
 port.onDisconnect.addListener(() => window.close());
 
 port.onMessage.addListener(state => {
+  renderPage(state);
   renderDownload(state);
   renderModes(state);
   renderJobs(state.jobs);

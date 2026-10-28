@@ -3,15 +3,17 @@
 const HOST = 'foxgrab';
 
 // site — режим своего сайта: включается сам на его страницах и вручную не выбирается.
+// note — что и как сохранится, строкой под выбором режима в панели.
 // badge — фон бейджа кнопки, совпадает с --<режим>-bg в tokens.css: белый текст на нём читается (≥ 4.5).
 // Остальные цвета режимов — переменные --<режим>-fg / --<режим>-bg в tokens.css.
 const MODES = {
-  video: {title: 'Видео', hint: 'mp4 до 1080p', badge: '#b3261e'},
-  mp3: {title: 'MP3', hint: 'звук ролика в mp3', badge: '#a85f00'},
-  thumb: {title: 'Обложка', hint: 'превью ролика в jpg', badge: '#0b7a5f'},
+  video: {title: 'Видео', hint: 'mp4 до 1080p', note: 'mp4 до 1080p, H.264 · куки Firefox', badge: '#b3261e'},
+  mp3: {title: 'MP3', hint: 'звук ролика в mp3', note: 'звук ролика в mp3 · куки Firefox', badge: '#a85f00'},
+  thumb: {title: 'Обложка', hint: 'превью ролика в jpg', note: 'превью ролика в jpg', badge: '#0b7a5f'},
   mixcloud: {
     title: 'Mixcloud',
     hint: 'включается сам на mixcloud.com: mp3 лучшего качества с обложкой, HOTR → "HOTR EP<номер>"',
+    note: 'mp3 лучшего качества с обложкой; HOTR — «HOTR EP<номер>»',
     badge: '#4646c8',
     site: /^https?:\/\/([\w-]+\.)?mixcloud\.com\//i,
   },
@@ -19,6 +21,7 @@ const MODES = {
   bandcamp: {
     title: 'Bandcamp',
     hint: 'включается сам на bandcamp.com: mp3 с обложкой и метаданными; альбом — целиком, в папку "Исполнитель - Альбом"',
+    note: 'mp3 с обложкой и тегами; альбом — целиком в папку «Исполнитель - Альбом»',
     badge: '#137a96',
     site: /^https?:\/\/([\w-]+\.)?bandcamp\.com\//i,
   },
