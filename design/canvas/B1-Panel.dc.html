@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>FoxGrab Б1 — панель с выбором действия</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;color:inherit}
+.fx{--chrome:#e8e8ed;--bg:#ffffff;--sf:#f4f4f7;--bd:#dedee5;--tx:#15141a;--mu:#5b5b66;--hv:#e8e8ee;--tr:#e2e2e8;--ok:#0b7a5f;--err:#c4302b;--video-fg:#c42a25;--mp3-fg:#a85f00;--thumb-fg:#0b7a5f;--mix-fg:#4646c8;--bc-fg:#137a96;--video-bg:#b3261e;--mp3-bg:#a85f00;--thumb-bg:#0b7a5f;--mix-bg:#4646c8;--bc-bg:#137a96;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--tx)}
+.fx.dark{--chrome:#1c1b22;--bg:#2b2a33;--sf:#35343e;--bd:#4f4e59;--tx:#fbfbfe;--mu:#bfbfc9;--hv:#42414d;--tr:#4f4e59;--ok:#54d1a4;--err:#ff8a80;--video-fg:#ff8a82;--mp3-fg:#ffb648;--thumb-fg:#4fd1a1;--mix-fg:#a3a3ff;--bc-fg:#5fcbe6}
+</style>
+</helmet>
+<div class="fx {{theme}}" style="width: 440px; min-height: 780px; box-sizing: border-box; background: var(--chrome); padding: 12px 16px 24px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+  <div style="align-self: stretch; display: flex; align-items: center; gap: 8px">
+    <div style="flex: 1; min-width: 0; height: 32px; box-sizing: border-box; border-radius: 6px; background: var(--bg); color: var(--mu); display: flex; align-items: center; padding: 0 10px; font-size: 12px; white-space: nowrap; overflow: hidden">youtube.com/watch?v=…</div>
+    <button type="button" aria-label="FoxGrab" style="position: relative; width: 32px; height: 32px; border: 0; border-radius: 6px; background: var(--hv); display: grid; place-items: center; padding: 0">
+      <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" style="position: absolute; inset: 0"><circle cx="16" cy="16" r="13" fill="none" stroke="var(--tr)" stroke-width="2.5"></circle><circle cx="16" cy="16" r="13" fill="none" stroke="var(--{{ringKey}}-fg)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="{{ringDash}}" transform="rotate(-90 16 16)"></circle></svg>
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"></path></svg>
+    </button>
+  </div>
+
+  <section style="width: 360px; background: var(--bg); border: 1px solid var(--bd); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); overflow: hidden">
+    <div style="display: flex; gap: 10px; align-items: center; padding: 12px 12px 10px">
+      <span aria-hidden="true" style="flex: none; width: 32px; height: 32px; border-radius: 6px; background: var(--sf); color: var(--mu); display: grid; place-items: center">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6"></circle><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"></path></svg>
+      </span>
+      <div style="min-width: 0; flex: 1">
+        <div style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Кофе на кемексе: полный разбор</div>
+        <div style="font-size: 12px; color: var(--mu)">youtube.com · 12:48</div>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 12px 12px">
+      <button type="button" onClick="{{startVideo}}" style="{{tileVideo}}">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg>
+        <span style="font-weight: 600">Видео</span>
+        <span style="font-size: 12px; color: var(--mu)">{{subVideo}}</span>
+        <sc-if value="{{runVideo}}" hint-placeholder-val="{{false}}"><span style="position: absolute; left: 8px; right: 8px; bottom: 6px; height: 3px; border-radius: 2px; background: var(--tr); overflow: hidden"><span style="display: block; width: 18%; height: 100%; background: var(--video-fg)"></span></span></sc-if>
+      </button>
+      <button type="button" onClick="{{startMp3}}" style="{{tileMp3}}">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 16 16" fill="none"><path d="M4.9 12.85V3.72L13.45 1.67V11.68" stroke="#e88400" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path><ellipse cx="3.73" cy="12.85" rx="2.06" ry="2.36" fill="#e88400"></ellipse><ellipse cx="12.26" cy="11.68" rx="2.06" ry="2.36" fill="#e88400"></ellipse></svg>
+        <span style="font-weight: 600">MP3</span>
+        <span style="font-size: 12px; color: var(--mu)">{{subMp3}}</span>
+        <sc-if value="{{runMp3}}" hint-placeholder-val="{{false}}"><span style="position: absolute; left: 8px; right: 8px; bottom: 6px; height: 3px; border-radius: 2px; background: var(--tr); overflow: hidden"><span style="display: block; width: 18%; height: 100%; background: var(--mp3-fg)"></span></span></sc-if>
+      </button>
+      <button type="button" onClick="{{startThumb}}" style="{{tileThumb}}">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="2.75" width="13" height="10.5" rx="2.25" stroke="#13a07e" stroke-width="1.5"></rect><circle cx="5.4" cy="6.4" r="1.3" fill="#13a07e"></circle><path d="M2.5 12.25l3.75-3.5 2.5 2.25 2-1.75 2.75 2.5" stroke="#13a07e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <span style="font-weight: 600">Обложка</span>
+        <span style="font-size: 12px; color: var(--mu)">{{subThumb}}</span>
+        <sc-if value="{{runThumb}}" hint-placeholder-val="{{false}}"><span style="position: absolute; left: 8px; right: 8px; bottom: 6px; height: 3px; border-radius: 2px; background: var(--tr); overflow: hidden"><span style="display: block; width: 18%; height: 100%; background: var(--thumb-fg)"></span></span></sc-if>
+      </button>
+    </div>
+
+    <div style="border-top: 1px solid var(--bd)">
+      <div style="padding: 10px 12px 4px; font-size: 12px; font-weight: 600; color: var(--mu)">Загрузки · {{jobCount}}</div>
+      <sc-if value="{{anyRun}}" hint-placeholder-val="{{false}}">
+        <div style="display: grid; grid-template-columns: 16px minmax(0, 1fr) 32px 32px; column-gap: 8px; align-items: center; padding: 8px 6px 8px 12px; background: var(--sf)">
+          <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: var(--{{runKey}}-fg); justify-self: center"></span>
+          <div style="min-width: 0">
+            <div style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Кофе на кемексе: полный разбор</div>
+            <div style="font-size: 12px; color: var(--mu); font-variant-numeric: tabular-nums">{{runLabel}} · 18% · ещё 1:20</div>
+          </div>
+          <button type="button" aria-label="Пауза" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg>
+          </button>
+          <button type="button" aria-label="Отменить" onClick="{{stop}}" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
+          </button>
+        </div>
+      </sc-if>
+      <div style="display: grid; grid-template-columns: 16px minmax(0, 1fr) 32px 32px; column-gap: 8px; align-items: center; padding: 8px 6px 8px 12px">
+        <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: var(--bc-fg); justify-self: center"></span>
+        <div style="min-width: 0">
+          <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Исполнитель - Альбом</div>
+          <div style="font-size: 12px; color: var(--mu); font-variant-numeric: tabular-nums">Bandcamp · трек 7 из 11 · 62%</div>
+        </div>
+        <button type="button" aria-label="Пауза" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg>
+        </button>
+        <button type="button" aria-label="Отменить" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <div style="border-top: 1px solid var(--bd); padding-bottom: 4px">
+      <div style="padding: 10px 12px 2px; font-size: 12px; font-weight: 600; color: var(--mu)">Готово</div>
+      <button type="button" style="width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 7px 12px; border: 0; background: transparent; text-align: left; cursor: pointer">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"></path></svg>
+        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">HOTR EP247.mp3</span>
+        <span style="font-size: 12px; color: var(--mu)">2 мин</span>
+      </button>
+      <button type="button" style="width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 7px 12px; border: 0; background: transparent; text-align: left; cursor: pointer">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"></path></svg>
+        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Обзор камеры Fujifilm X100.jpg</span>
+        <span style="font-size: 12px; color: var(--mu)">40 мин</span>
+      </button>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 4px; padding: 6px; border-top: 1px solid var(--bd)">
+      <button type="button" title="Открыть папку" style="flex: 1; min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; text-align: left">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"></path></svg>
+        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">~/Desktop</span>
+      </button>
+      <span style="font-size: 12px; color: var(--mu); white-space: nowrap; padding: 0 4px"><kbd style="font: inherit; padding: 1px 5px; border: 1px solid var(--bd); border-radius: 4px">⌥⇧G</kbd> как в прошлый раз</span>
+      <button type="button" aria-label="Настройки" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 4.5h7M12.5 4.5h1M2.5 11.5h1M6.5 11.5h7"></path><circle cx="11" cy="4.5" r="1.5"></circle><circle cx="5" cy="11.5" r="1.5"></circle></svg>
+      </button>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":440,"height":780}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { run: null };
+  }
+  renderVals() {
+    const run = this.state.run;
+    const base = 'position: relative; height: 92px; border: 1px solid var(--bd); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 4px 10px; cursor: pointer; ';
+    const tile = key => run === key
+      ? base + 'background: var(--sf); border-color: var(--' + key + '-fg); box-shadow: 0 0 0 1px var(--' + key + '-fg)'
+      : base + 'background: var(--bg)';
+    const labels = { video: 'Видео', mp3: 'MP3', thumb: 'Обложка' };
+    const start = key => () => this.setState({ run: key });
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : '',
+      tileVideo: tile('video'), tileMp3: tile('mp3'), tileThumb: tile('thumb'),
+      subVideo: run === 'video' ? 'идёт · 18%' : 'mp4 · 1080p',
+      subMp3: run === 'mp3' ? 'идёт · 18%' : 'звук',
+      subThumb: run === 'thumb' ? 'идёт · 18%' : 'jpg',
+      runVideo: run === 'video', runMp3: run === 'mp3', runThumb: run === 'thumb',
+      startVideo: start('video'), startMp3: start('mp3'), startThumb: start('thumb'),
+      anyRun: Boolean(run),
+      runKey: run || 'video',
+      ringKey: run || 'bc',
+      runLabel: run ? labels[run] : '',
+      jobCount: run ? 2 : 1,
+      ringDash: run ? '14.7 81.7' : '50.6 81.7',
+      stop: () => this.setState({ run: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

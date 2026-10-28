@@ -1,0 +1,64 @@
+/* FoxGrab — токены редизайна (вариант А). Подключать первым в popup.html и options.html. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Поверхности и текст */
+  --bg: #ffffff;        /* фон панели и настроек */
+  --sf: #f4f4f7;        /* сегменты, своя загрузка, значок страницы */
+  --bd: #dedee5;        /* разделители, рамки */
+  --tx: #15141a;        /* основной текст */
+  --mu: #5b5b66;        /* вторичный текст: 6.1:1 на --sf */
+  --hv: #e8e8ee;        /* наведение */
+  --tr: #e2e2e8;        /* дорожка полосы прогресса */
+
+  /* Состояния */
+  --ok: #0b7a5f;
+  --okbg: #e6f4ef;
+  --err: #c4302b;       /* текст ошибки; фон «Удалить?» и бейджа «!» всегда #c4302b */
+  --errbg: #fdecea;
+  --accent: #0061e0;    /* «Сохранить» в настройках, ссылки */
+  --on-accent: #ffffff;
+
+  /* Режимы: -fg — текст и полосы на --bg, -bg — фон кнопки под белый текст */
+  --video-fg: #c42a25;    --video-bg: #b3261e;
+  --mp3-fg: #a85f00;      --mp3-bg: #a85f00;
+  --thumb-fg: #0b7a5f;    --thumb-bg: #0b7a5f;
+  --mixcloud-fg: #4646c8; --mixcloud-bg: #4646c8;
+  --bandcamp-fg: #137a96; --bandcamp-bg: #137a96;
+
+  /* Геометрия */
+  --radius-panel: 8px;
+  --radius-btn: 6px;
+  --radius-seg: 5px;
+  --pad: 12px;
+  --gap: 8px;
+  --btn-main: 36px;
+  --btn-icon: 32px;
+
+  --font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #2b2a33;
+    --sf: #35343e;
+    --bd: #4f4e59;
+    --tx: #fbfbfe;
+    --mu: #bfbfc9;
+    --hv: #42414d;
+    --tr: #4f4e59;
+    --ok: #54d1a4;
+    --okbg: #21382f;
+    --err: #ff8a80;
+    --errbg: #4a2a2c;
+    --accent: #00ddff;
+    --on-accent: #15141a;
+    --video-fg: #ff8a82;
+    --mp3-fg: #ffb648;
+    --thumb-fg: #4fd1a1;
+    --mixcloud-fg: #a3a3ff;
+    --bandcamp-fg: #5fcbe6;
+    /* -bg режимов не меняются: белый текст на них читается в обеих темах */
+  }
+}

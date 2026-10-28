@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>FoxGrab В2 — ссылки и плейлисты</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;color:inherit}
+.fx{--chrome:#e8e8ed;--bg:#ffffff;--sf:#f4f4f7;--bd:#dedee5;--tx:#15141a;--mu:#5b5b66;--hv:#e8e8ee;--tr:#e2e2e8;--sel:#0061e0;--ok:#0b7a5f;--err:#c4302b;--video-fg:#c42a25;--mp3-fg:#a85f00;--thumb-fg:#0b7a5f;--video-bg:#b3261e;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--tx)}
+.fx.dark{--chrome:#1c1b22;--bg:#2b2a33;--sf:#35343e;--bd:#4f4e59;--tx:#fbfbfe;--mu:#bfbfc9;--hv:#42414d;--tr:#4f4e59;--sel:#0061e0;--ok:#54d1a4;--err:#ff8a80;--video-fg:#ff8a82;--mp3-fg:#ffb648;--thumb-fg:#4fd1a1}
+</style>
+</helmet>
+<div class="fx {{theme}}" style="width: 900px; min-height: 720px; box-sizing: border-box; background: var(--chrome); padding: 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="font-size: 12px; font-weight: 600; color: var(--mu)">Правый клик по ссылке на ролик — скачать, не открывая</div>
+    <div style="position: relative; height: 620px; border-radius: 8px; background: var(--bg); border: 1px solid var(--bd); overflow: hidden; padding: 20px; box-sizing: border-box">
+      <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 14px">
+        <div style="height: 12px; width: 60%; border-radius: 3px; background: var(--tr)"></div>
+        <div style="height: 8px; width: 90%; border-radius: 3px; background: var(--sf)"></div>
+        <div style="height: 8px; width: 82%; border-radius: 3px; background: var(--sf)"></div>
+        <div style="height: 8px; width: 70%; border-radius: 3px; background: var(--sf)"></div>
+      </div>
+      <a href="#" style="position: absolute; left: 20px; top: 104px; color: var(--sel); text-decoration: underline; background: var(--sf); padding: 2px 4px; border-radius: 3px">Смотрите разбор на YouTube</a>
+
+      <div role="menu" aria-label="Контекстное меню" style="position: absolute; left: 36px; top: 128px; width: 200px; padding: 4px; border-radius: 8px; background: var(--bg); border: 1px solid var(--bd); box-shadow: 0 8px 24px rgba(0,0,0,0.2); display: flex; flex-direction: column">
+        <div role="menuitem" style="height: 28px; display: flex; align-items: center; padding: 0 10px; border-radius: 4px">Открыть в новой вкладке</div>
+        <div role="menuitem" style="height: 28px; display: flex; align-items: center; padding: 0 10px; border-radius: 4px">Копировать ссылку</div>
+        <div style="height: 1px; background: var(--bd); margin: 4px 6px"></div>
+        <div role="menuitem" style="height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 4px; background: var(--sel); color: #ffffff">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"></path></svg>
+          <span style="flex: 1">FoxGrab</span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"></path></svg>
+        </div>
+        <div role="menuitem" style="height: 28px; display: flex; align-items: center; padding: 0 10px; border-radius: 4px">Исследовать</div>
+      </div>
+
+      <div role="menu" aria-label="FoxGrab" style="position: absolute; left: 232px; top: 188px; width: 164px">
+        <div style="padding: 4px; border-radius: 8px; background: var(--bg); border: 1px solid var(--bd); box-shadow: 0 8px 24px rgba(0,0,0,0.2); display: flex; flex-direction: column">
+          <div role="menuitem" style="height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 4px; background: var(--hv)">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg>
+            Видео по ссылке
+          </div>
+          <div role="menuitem" style="height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 4px">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4.9 12.85V3.72L13.45 1.67V11.68" stroke="#e88400" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path><ellipse cx="3.73" cy="12.85" rx="2.06" ry="2.36" fill="#e88400"></ellipse><ellipse cx="12.26" cy="11.68" rx="2.06" ry="2.36" fill="#e88400"></ellipse></svg>
+            MP3 по ссылке
+          </div>
+          <div role="menuitem" style="height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 4px">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="2.75" width="13" height="10.5" rx="2.25" stroke="#13a07e" stroke-width="1.5"></rect><circle cx="5.4" cy="6.4" r="1.3" fill="#13a07e"></circle><path d="M2.5 12.25l3.75-3.5 2.5 2.25 2-1.75 2.75 2.5" stroke="#13a07e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            Обложку по ссылке
+          </div>
+        </div>
+      </div>
+
+      <div style="position: absolute; left: 20px; right: 20px; bottom: 20px; padding: 12px; border-radius: 8px; background: var(--sf); font-size: 12px; color: var(--mu)">Подменю появляется только на ссылках, которые понимает yt-dlp (по списку экстракторов помощника). Загрузка идёт в общий список, как с кнопки.</div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <div style="font-size: 12px; font-weight: 600; color: var(--mu)">Клик по кнопке на странице плейлиста — спросить, что брать</div>
+    <div style="display: flex; justify-content: flex-end">
+      <section style="width: 360px; background: var(--bg); border: 1px solid var(--bd); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); overflow: hidden">
+        <div style="padding: 14px 12px 6px">
+          <div style="font-size: 15px; font-weight: 600">Это плейлист</div>
+          <div style="color: var(--mu); margin-top: 2px">«Завтраки на скорую руку» · 24 ролика</div>
+        </div>
+        <div role="radiogroup" aria-label="Что скачать" style="padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px">
+          <button type="button" role="radio" aria-checked="{{oneOn}}" onClick="{{pickOne}}" style="{{oneStyle}}">
+            <span style="font-weight: 600">Только открытый ролик</span>
+            <span style="font-size: 12px; color: var(--mu)">«Омлет за 3 минуты» → ~/Desktop</span>
+          </button>
+          <button type="button" role="radio" aria-checked="{{allOn}}" onClick="{{pickAll}}" style="{{allStyle}}">
+            <span style="font-weight: 600">Весь плейлист · 24 ролика</span>
+            <span style="font-size: 12px; color: var(--mu)">в папку «Завтраки на скорую руку», уже скачанные пропустить</span>
+          </button>
+          <button type="button" style="height: 36px; margin-top: 4px; border: 0; border-radius: 6px; background: var(--video-bg); color: #ffffff; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"></path></svg>
+            {{cta}}
+          </button>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mu); cursor: pointer">
+            <input type="checkbox" style="margin: 0; width: 14px; height: 14px">
+            Больше не спрашивать на этом сайте
+          </label>
+        </div>
+      </section>
+    </div>
+    <div style="padding: 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--bd); font-size: 12px; color: var(--mu)">Канал или профиль Mixcloud — как сейчас: самый свежий выпуск без вопроса. Альбом Bandcamp — целиком без вопроса.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":900,"height":720}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { pick: 'one' };
+  }
+  renderVals() {
+    const base = 'display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 8px; text-align: left; cursor: pointer; ';
+    const on = base + 'border: 1px solid var(--video-fg); box-shadow: 0 0 0 1px var(--video-fg); background: var(--sf)';
+    const off = base + 'border: 1px solid var(--bd); background: var(--bg)';
+    const one = this.state.pick === 'one';
+    return {
+      theme: this.props.theme === 'dark' ? 'dark' : '',
+      oneOn: String(one), allOn: String(!one),
+      oneStyle: one ? on : off, allStyle: one ? off : on,
+      pickOne: () => this.setState({ pick: 'one' }),
+      pickAll: () => this.setState({ pick: 'all' }),
+      cta: one ? 'Скачать ролик · Видео' : 'Скачать 24 ролика · Видео'
+    };
+  }
+}
+</script>
+</body>
+</html>

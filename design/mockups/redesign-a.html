@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoxGrab — редизайн, вариант А</title>
+<style>
+body{margin:0;background:#d4d4dc;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:#15141a}
+body.dark{background:#111015;color:#fbfbfe}
+button,input,select{font:inherit;color:inherit}
+.fx{--chrome:#e8e8ed;--bg:#ffffff;--sf:#f4f4f7;--bd:#dedee5;--tx:#15141a;--mu:#5b5b66;--hv:#e8e8ee;--tr:#e2e2e8;--ok:#0b7a5f;--okbg:#e6f4ef;--err:#c4302b;--errbg:#fdecea;--accent:#0061e0;--on-accent:#ffffff;--other:#5b5b66;--video-fg:#c42a25;--mp3-fg:#a85f00;--thumb-fg:#0b7a5f;--mix-fg:#4646c8;--bc-fg:#137a96;--video-bg:#b3261e;--mp3-bg:#a85f00;--thumb-bg:#0b7a5f;--mix-bg:#4646c8;--bc-bg:#137a96;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--tx)}
+.fx.dark{--chrome:#1c1b22;--bg:#2b2a33;--sf:#35343e;--bd:#4f4e59;--tx:#fbfbfe;--mu:#bfbfc9;--hv:#42414d;--tr:#4f4e59;--ok:#54d1a4;--okbg:#21382f;--err:#ff8a80;--errbg:#4a2a2c;--accent:#00ddff;--on-accent:#15141a;--other:#8f8f9d;--video-fg:#ff8a82;--mp3-fg:#ffb648;--thumb-fg:#4fd1a1;--mix-fg:#a3a3ff;--bc-fg:#5fcbe6}
+.fx.dark .opt-btn{color:#15141a}
+header.top{display:flex;align-items:center;gap:16px;padding:20px 32px}
+header.top h1{margin:0;font-size:20px}
+header.top button{height:32px;padding:0 12px;border:1px solid #9a9aa6;border-radius:6px;background:transparent;cursor:pointer}
+.grid{display:flex;flex-wrap:wrap;gap:32px;padding:0 32px 40px;align-items:flex-start}
+.cap{font-size:12px;font-weight:600;margin:0 0 8px;opacity:.8}
+</style>
+</head>
+<body>
+<header class="top"><h1>FoxGrab · вариант А «Один клик»</h1><button id="theme" type="button">Светлая / тёмная</button></header>
+<div class="grid">
+<div><p class="cap">А1 · Панель, когда идут загрузки</p>
+<div class="fx " style="width: 440px; min-height: 0; box-sizing: border-box; background: var(--chrome); padding: 12px 16px 24px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+  <div style="align-self: stretch; display: flex; align-items: center; gap: 8px">
+    <div style="flex: 1; min-width: 0; height: 32px; box-sizing: border-box; border-radius: 6px; background: var(--bg); color: var(--mu); display: flex; align-items: center; padding: 0 10px; font-size: 12px; white-space: nowrap; overflow: hidden">youtube.com/watch?v=…</div>
+    <button type="button" aria-label="FoxGrab: 62%" style="position: relative; width: 32px; height: 32px; border: 0; border-radius: 6px; background: var(--hv); display: grid; place-items: center; padding: 0">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg>
+      <span style="position: absolute; right: -4px; bottom: -3px; min-width: 18px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: var(--video-bg); color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">62</span>
+    </button>
+  </div>
+
+  <section style="width: 360px; background: var(--bg); border: 1px solid var(--bd); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); overflow: hidden">
+    <div style="display: flex; gap: 10px; align-items: center; padding: 12px 12px 10px">
+      <span aria-hidden="true" style="flex: none; width: 32px; height: 32px; border-radius: 6px; background: var(--sf); color: var(--mu); display: grid; place-items: center">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6"></circle><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"></path></svg>
+      </span>
+      <div style="min-width: 0; flex: 1">
+        <div style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Кофе на кемексе: полный разбор</div>
+        <div style="font-size: 12px; color: var(--mu)">youtube.com</div>
+      </div>
+    </div>
+
+    <div style="padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px">
+      <button type="button" style="height: 36px; border: 0; border-radius: 6px; background: var(--video-bg); color: #ffffff; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"></path></svg>
+        Скачать · Видео
+      </button>
+      <div role="radiogroup" aria-label="Режим" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 2px; background: var(--sf); border-radius: 7px">
+        <button type="button" role="radio" aria-checked="true" data-mode="video" style="height: 30px; border: 0; border-radius: 5px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; cursor: pointer; background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,0.18); font-weight: 600">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg>
+          Видео
+        </button>
+        <button type="button" role="radio" aria-checked="false" data-mode="mp3" style="height: 30px; border: 0; border-radius: 5px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; cursor: pointer; background: transparent; color: var(--mu)">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4.9 12.85V3.72L13.45 1.67V11.68" stroke="#e88400" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path><ellipse cx="3.73" cy="12.85" rx="2.06" ry="2.36" fill="#e88400"></ellipse><ellipse cx="12.26" cy="11.68" rx="2.06" ry="2.36" fill="#e88400"></ellipse></svg>
+          MP3
+        </button>
+        <button type="button" role="radio" aria-checked="false" data-mode="thumb" style="height: 30px; border: 0; border-radius: 5px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; cursor: pointer; background: transparent; color: var(--mu)">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="2.75" width="13" height="10.5" rx="2.25" stroke="#13a07e" stroke-width="1.5"></rect><circle cx="5.4" cy="6.4" r="1.3" fill="#13a07e"></circle><path d="M2.5 12.25l3.75-3.5 2.5 2.25 2-1.75 2.75 2.5" stroke="#13a07e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          Обложка
+        </button>
+      </div>
+      <div style="font-size: 12px; color: var(--mu)">mp4 до 1080p, H.264 · куки Firefox</div>
+    </div>
+
+    <div style="border-top: 1px solid var(--bd)">
+      <div style="padding: 10px 12px 4px; font-size: 12px; font-weight: 600; color: var(--mu)">Загрузки · 3</div>
+
+      <div style="display: grid; grid-template-columns: 16px minmax(0, 1fr) 32px 32px; column-gap: 8px; align-items: center; padding: 8px 6px 8px 12px; background: var(--sf)">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg>
+        <div style="min-width: 0">
+          <div style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Кофе на кемексе: полный разбор</div>
+          <div style="height: 4px; border-radius: 2px; background: var(--tr); margin: 6px 0 4px; overflow: hidden"><div style="width: 62%; height: 100%; background: var(--video-fg)"></div></div>
+          <div style="font-size: 12px; color: var(--mu); font-variant-numeric: tabular-nums">62% · 288 из 465 МБ · ещё 0:41</div>
+        </div>
+        <button type="button" aria-label="Пауза" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg>
+        </button>
+        <button type="button" aria-label="Отменить" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
+        </button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 16px minmax(0, 1fr) 32px 32px; column-gap: 8px; align-items: center; padding: 8px 6px 8px 12px">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4.9 12.85V3.72L13.45 1.67V11.68" stroke="#e88400" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path><ellipse cx="3.73" cy="12.85" rx="2.06" ry="2.36" fill="#e88400"></ellipse><ellipse cx="12.26" cy="11.68" rx="2.06" ry="2.36" fill="#e88400"></ellipse></svg>
+        <div style="min-width: 0">
+          <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Лекция: история электронной музыки</div>
+          <div style="height: 4px; border-radius: 2px; background: var(--tr); margin: 6px 0 4px; overflow: hidden"><div style="width: 35%; height: 100%; background: var(--mp3-fg); opacity: 0.45"></div></div>
+          <div style="font-size: 12px; color: var(--mu); font-variant-numeric: tabular-nums">Пауза · 35% · 21 из 60 МБ</div>
+        </div>
+        <button type="button" aria-label="Продолжить" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="M5 3.2v9.6L12.5 8z" fill="currentColor"></path></svg>
+        </button>
+        <button type="button" aria-label="Отменить" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
+        </button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 16px minmax(0, 1fr) 64px; column-gap: 8px; align-items: center; padding: 8px 6px 8px 12px">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M5.6 3.75H14.75L10.4 12.25H1.25Z" stroke="#1da0c3" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+        <div style="min-width: 0">
+          <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Исполнитель - Альбом</div>
+          <div style="height: 4px; border-radius: 2px; background: var(--tr); margin: 6px 0 4px; overflow: hidden"><div style="width: 30%; height: 100%; background: var(--bc-fg)"></div></div>
+          <div style="font-size: 12px; color: var(--mu); font-variant-numeric: tabular-nums">Трек 4 из 11 · 30%</div>
+        </div>
+        <button type="button" style="height: 32px; border: 0; border-radius: 6px; background: #c4302b; color: #ffffff; font-size: 12px; font-weight: 600; padding: 0; cursor: pointer">Удалить?</button>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 4px; padding: 6px; border-top: 1px solid var(--bd)">
+      <button type="button" title="Открыть папку" style="flex: 1; min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; text-align: left">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"></path></svg>
+        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">~/Desktop</span>
+      </button>
+      <button type="button" aria-label="Настройки" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 4.5h7M12.5 4.5h1M2.5 11.5h1M6.5 11.5h7"></path><circle cx="11" cy="4.5" r="1.5"></circle><circle cx="5" cy="11.5" r="1.5"></circle></svg>
+      </button>
+    </div>
+  </section>
+</div>
+</div>
+<div><p class="cap">А2 · Mixcloud, ошибка и «Готово»</p>
+<div class="fx " style="width: 440px; min-height: 0; box-sizing: border-box; background: var(--chrome); padding: 12px 16px 24px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+  <div style="align-self: stretch; display: flex; align-items: center; gap: 8px">
+    <div style="flex: 1; min-width: 0; height: 32px; box-sizing: border-box; border-radius: 6px; background: var(--bg); color: var(--mu); display: flex; align-items: center; padding: 0 10px; font-size: 12px; white-space: nowrap; overflow: hidden">mixcloud.com/…/hotr-ep248/</div>
+    <button type="button" aria-label="FoxGrab: ошибка" style="position: relative; width: 32px; height: 32px; border: 0; border-radius: 6px; background: var(--hv); display: grid; place-items: center; padding: 0">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4.25 12.5A2.75 2.75 0 1 1 4.53 7.01A3.5 3.5 0 0 1 11.47 7.05A2.75 2.75 0 1 1 12 12.5Z" stroke="#6363ff" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+      <span style="position: absolute; right: -4px; bottom: -3px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #c4302b; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">!</span>
+    </button>
+  </div>
+
+  <section style="width: 360px; background: var(--bg); border: 1px solid var(--bd); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); overflow: hidden">
+    <div style="display: flex; gap: 10px; align-items: center; padding: 12px 12px 10px">
+      <span aria-hidden="true" style="flex: none; width: 32px; height: 32px; border-radius: 6px; background: var(--sf); display: grid; place-items: center">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="M4.25 12.5A2.75 2.75 0 1 1 4.53 7.01A3.5 3.5 0 0 1 11.47 7.05A2.75 2.75 0 1 1 12 12.5Z" stroke="#6363ff" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+      </span>
+      <div style="min-width: 0; flex: 1">
+        <div style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">HOTR EP248</div>
+        <div style="font-size: 12px; color: var(--mu)">mixcloud.com · режим сайта</div>
+      </div>
+    </div>
+    <div style="padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px">
+      <button type="button" style="height: 36px; border: 0; border-radius: 6px; background: var(--mix-bg); color: #ffffff; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"></path></svg>
+        Скачать с Mixcloud
+      </button>
+      <div style="font-size: 12px; color: var(--mu)">mp3 лучшего качества с обложкой · сохранится как «HOTR EP248.mp3»</div>
+    </div>
+
+    <div style="border-top: 1px solid var(--bd)">
+      <div style="padding: 10px 12px 4px; font-size: 12px; font-weight: 600; color: var(--mu)">Загрузки · 2</div>
+
+      <div style="display: grid; grid-template-columns: 16px minmax(0, 1fr) 32px 32px; column-gap: 8px; align-items: center; padding: 8px 6px 8px 12px">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg>
+        <div style="min-width: 0">
+          <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Кофе на кемексе: полный разбор</div>
+          <div style="height: 4px; border-radius: 2px; background: var(--tr); margin: 6px 0 4px; overflow: hidden"><div style="width: 100%; height: 100%; background: var(--video-fg)"></div></div>
+          <div style="font-size: 12px; color: var(--mu)">Склейка дорожек…</div>
+        </div>
+        <button type="button" aria-label="Пауза" disabled style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; opacity: 0.35">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg>
+        </button>
+        <button type="button" aria-label="Отменить" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
+        </button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; align-items: start; margin: 4px 8px 8px; padding: 10px; border-radius: 6px; background: var(--errbg)">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#c4302b" stroke-width="1.6" stroke-linecap="round" style="margin-top: 1px"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.8v3.8M8 10.9v.1"></path></svg>
+        <div style="min-width: 0; display: flex; flex-direction: column; gap: 6px">
+          <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600">Концерт целиком, 2 часа</div>
+          <div style="font-size: 12px; color: var(--err)">YouTube просит подтвердить возраст: войдите в аккаунт в Firefox</div>
+          <div style="display: flex; gap: 6px">
+            <button type="button" style="height: 28px; padding: 0 10px; border: 1px solid var(--bd); border-radius: 6px; background: var(--bg); display: flex; align-items: center; gap: 6px; cursor: pointer">
+              <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3"></path></svg>
+              Повторить
+            </button>
+            <button type="button" style="height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--mu); cursor: pointer">Журнал</button>
+            <button type="button" style="height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--mu); cursor: pointer">Скрыть</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="border-top: 1px solid var(--bd)">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 2px 12px">
+        <span style="font-size: 12px; font-weight: 600; color: var(--mu)">Готово</span>
+        <button type="button" style="height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--mu); font-size: 12px; cursor: pointer">Очистить</button>
+      </div>
+      <button type="button" style="width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 8px 12px; border: 0; background: transparent; text-align: left; cursor: pointer">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4.25 12.5A2.75 2.75 0 1 1 4.53 7.01A3.5 3.5 0 0 1 11.47 7.05A2.75 2.75 0 1 1 12 12.5Z" stroke="#6363ff" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">HOTR EP247.mp3</span>
+        <span style="font-size: 12px; color: var(--mu)">2 мин</span>
+      </button>
+      <button type="button" style="width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 8px 12px; border: 0; background: var(--hv); text-align: left; cursor: pointer">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="2.75" width="13" height="10.5" rx="2.25" stroke="#13a07e" stroke-width="1.5"></rect><circle cx="5.4" cy="6.4" r="1.3" fill="#13a07e"></circle><path d="M2.5 12.25l3.75-3.5 2.5 2.25 2-1.75 2.75 2.5" stroke="#13a07e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Обзор камеры Fujifilm X100.jpg</span>
+        <span style="font-size: 12px; color: var(--tx); display: flex; align-items: center; gap: 4px">
+          <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4"></circle><path d="M10 10l3.5 3.5"></path></svg>
+          В Finder
+        </span>
+      </button>
+      <button type="button" style="width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 8px 12px 10px; border: 0; background: transparent; text-align: left; cursor: pointer">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4.9 12.85V3.72L13.45 1.67V11.68" stroke="#e88400" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path><ellipse cx="3.73" cy="12.85" rx="2.06" ry="2.36" fill="#e88400"></ellipse><ellipse cx="12.26" cy="11.68" rx="2.06" ry="2.36" fill="#e88400"></ellipse></svg>
+        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Лекция: история электронной музыки.mp3</span>
+        <span style="font-size: 12px; color: var(--mu)">18 мин</span>
+      </button>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 4px; padding: 6px; border-top: 1px solid var(--bd)">
+      <button type="button" title="Открыть папку" style="flex: 1; min-width: 0; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; text-align: left">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"></path></svg>
+        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">~/Desktop</span>
+      </button>
+      <button type="button" aria-label="Настройки" style="width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; padding: 0; cursor: pointer">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 4.5h7M12.5 4.5h1M2.5 11.5h1M6.5 11.5h7"></path><circle cx="11" cy="4.5" r="1.5"></circle><circle cx="5" cy="11.5" r="1.5"></circle></svg>
+      </button>
+    </div>
+  </section>
+</div>
+</div>
+<div><p class="cap">Кнопка в панели: состояния</p>
+<div class="fx " style="width: 1000px; min-height: 0; box-sizing: border-box; background: var(--bg); padding: 28px 32px; display: flex; flex-direction: column; gap: 28px">
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: baseline; gap: 12px">
+      <h2 style="margin: 0; font-size: 15px">А · текстовый бейдж</h2>
+      <span style="font-size: 12px; color: var(--mu)">как сейчас + состояние ошибки</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg></span></div>
+        <span style="font-size: 12px; text-align: center">Готова</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg><span style="position: absolute; right: -4px; bottom: -3px; min-width: 16px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #b3261e; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">…</span></span></div>
+        <span style="font-size: 12px; text-align: center">Запуск</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg><span style="position: absolute; right: -4px; bottom: -3px; min-width: 16px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #b3261e; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">62</span></span></div>
+        <span style="font-size: 12px; text-align: center">Идёт, своя вкладка</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg><span style="position: absolute; right: -4px; bottom: -3px; min-width: 16px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #b3261e; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">II</span></span></div>
+        <span style="font-size: 12px; text-align: center">Пауза</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4.9 12.85V3.72L13.45 1.67V11.68" stroke="#e88400" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path><ellipse cx="3.73" cy="12.85" rx="2.06" ry="2.36" fill="#e88400"></ellipse><ellipse cx="12.26" cy="11.68" rx="2.06" ry="2.36" fill="#e88400"></ellipse></svg><span style="position: absolute; right: -4px; bottom: -3px; min-width: 16px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #5b5b66; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">↓2</span></span></div>
+        <span style="font-size: 12px; text-align: center">Идут на других вкладках</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg><span style="position: absolute; right: -4px; bottom: -3px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #c4302b; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">!</span></span></div>
+        <span style="font-size: 12px; text-align: center">Ошибка · новое</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; opacity: 0.4"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg></span></div>
+        <span style="font-size: 12px; text-align: center">Служебная страница</span>
+      </div>
+    </div>
+  </div>
+
+  </div>
+</div>
+<div><p class="cap">Настройки</p>
+<div class="fx " style="width: 760px; min-height: 0; box-sizing: border-box; background: var(--bg); padding: 32px 40px; display: flex; flex-direction: column; gap: 28px">
+
+  <section style="display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--mu)">Папка</h2>
+    <form style="display: flex; gap: 8px">
+      <label for="dir" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Папка для загрузок</label>
+      <input id="dir" type="text" value="~/Desktop" spellcheck="false" style="flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--bd); border-radius: 6px; background: var(--bg)">
+      <button type="submit" style="height: 36px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer">Сохранить</button>
+    </form>
+    <div style="font-size: 12px; color: var(--ok)">Сохранено: /Users/scorpionise/Desktop</div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: baseline; gap: 8px">
+      <h2 style="margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--mu)">Режим по умолчанию</h2>
+      
+    </div>
+    <div role="radiogroup" aria-label="Режим по умолчанию" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <label style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--video-fg); box-shadow: 0 0 0 1px var(--video-fg); border-radius: 8px; cursor: pointer">
+        <input type="radio" name="mode" checked style="position: absolute; opacity: 0; width: 1px; height: 1px">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 16 16" fill="none" style="flex: none; margin-top: 1px"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg>
+        <span><b style="display: block">Видео</b><small style="font-size: 12px; color: var(--mu)">mp4 до 1080p</small></span>
+      </label>
+      <label style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--bd); border-radius: 8px; cursor: pointer">
+        <input type="radio" name="mode" style="position: absolute; opacity: 0; width: 1px; height: 1px">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 16 16" fill="none" style="flex: none; margin-top: 1px"><path d="M4.9 12.85V3.72L13.45 1.67V11.68" stroke="#e88400" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path><ellipse cx="3.73" cy="12.85" rx="2.06" ry="2.36" fill="#e88400"></ellipse><ellipse cx="12.26" cy="11.68" rx="2.06" ry="2.36" fill="#e88400"></ellipse></svg>
+        <span><b style="display: block">MP3</b><small style="font-size: 12px; color: var(--mu)">звук ролика</small></span>
+      </label>
+      <label style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--bd); border-radius: 8px; cursor: pointer">
+        <input type="radio" name="mode" style="position: absolute; opacity: 0; width: 1px; height: 1px">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 16 16" fill="none" style="flex: none; margin-top: 1px"><rect x="1.5" y="2.75" width="13" height="10.5" rx="2.25" stroke="#13a07e" stroke-width="1.5"></rect><circle cx="5.4" cy="6.4" r="1.3" fill="#13a07e"></circle><path d="M2.5 12.25l3.75-3.5 2.5 2.25 2-1.75 2.75 2.5" stroke="#13a07e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        <span><b style="display: block">Обложка</b><small style="font-size: 12px; color: var(--mu)">превью в jpg</small></span>
+      </label>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 14px 16px; border-radius: 8px; background: var(--okbg)">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"></path></svg>
+    <div>
+      <div style="font-weight: 600">Помощник работает</div>
+      <div style="font-size: 12px; color: var(--mu)">yt-dlp [ВЕРСИЯ] · ffmpeg · deno · Python 3.15</div>
+    </div>
+    <div style="display: flex; gap: 6px">
+      <button type="button" style="height: 32px; padding: 0 12px; border: 1px solid var(--bd); border-radius: 6px; background: var(--bg); cursor: pointer">Журнал</button>
+      <button type="button" style="height: 32px; padding: 0 12px; border: 1px solid var(--bd); border-radius: 6px; background: var(--bg); cursor: pointer">Проверить</button>
+    </div>
+  </section>
+</div>
+</div>
+</div>
+<script>
+document.getElementById('theme').addEventListener('click',()=>{document.body.classList.toggle('dark');document.querySelectorAll('.fx').forEach(e=>e.classList.toggle('dark'))});
+const modes={video:['Видео','mp4 до 1080p, H.264 · куки Firefox'],mp3:['MP3','звук ролика в mp3 · куки Firefox'],thumb:['Обложка','превью ролика в jpg']};
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.mode;const box=b.parentElement;box.querySelectorAll('[data-mode]').forEach(x=>{const on=x===b;x.setAttribute('aria-checked',on);x.style.background=on?'var(--bg)':'transparent';x.style.boxShadow=on?'0 1px 2px rgba(0,0,0,0.18)':'none';x.style.fontWeight=on?'600':'400';x.style.color=on?'':'var(--mu)'});const main=box.previousElementSibling;main.style.background=`var(--${k}-bg)`;main.lastChild.textContent=` Скачать · ${modes[k][0]}`;box.nextElementSibling.textContent=modes[k][1]}));
+if(location.hash==='#dark')document.getElementById('theme').click();
+</script>
+</body>
+</html>
