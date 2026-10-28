@@ -112,6 +112,7 @@ function renderJobs(list) {
     li.remove();
     rows.delete(id);
   }
+  $('jobs-head').textContent = list.length ? `Загрузки · ${list.length}` : 'Загрузок нет';
   const ul = $('jobs');
   list.forEach((job, i) => {
     const li = rows.get(job.id) ?? createRow(job);
@@ -123,31 +124,40 @@ function renderJobs(list) {
 function createRow({id, mode}) {
   const li = el('li', 'job');
   li.style.setProperty('--mode', `var(--${mode}-fg)`);
+  const img = el('img');
+  img.src = iconPath(mode);
+  img.alt = MODES[mode].title;
   const bar = el('div', 'bar');
   bar.append(el('i'));
-  const meter = el('div', 'meter');
-  meter.append(bar, el('span', 'status'));
+  const body = el('div', 'job-body');
+  body.append(el('span', 'title'), bar, el('span', 'status'));
   const toggle = el('button', 'act toggle');
   toggle.addEventListener('click', () => send(li.classList.contains('paused') ? 'resume' : 'pause', {id}));
   const cancel = el('button', 'act cancel');
   cancel.title = 'Отменить и удалить недокачанное';
+  cancel.setAttribute('aria-label', 'Отменить');
   cancel.append(icon('cancel'));
   cancel.addEventListener('click', () => confirmCancel(cancel, id));
-  li.append(el('span', 'title'), meter, toggle, cancel);
+  li.append(img, body, toggle, cancel);
   rows.set(id, li);
   return li;
 }
 
-function updateRow(li, {title, pct, started, paused, own}) {
+// Строка прогресса: "62% · 288 из 465 МБ · ещё 0:41", на паузе — "Пауза · 35% · 21 из 60 МБ",
+// после скачивания — этап ("Склейка дорожек…").
+function updateRow(li, job) {
+  const {title, pct, started, paused, own, stage} = job;
   li.classList.toggle('paused', paused);
   li.classList.toggle('own', own);
   const name = li.querySelector('.title');
   name.textContent = title;
   name.title = title;
-  li.querySelector('.bar i').style.width = `${pct ?? 0}%`;
-  li.querySelector('.status').textContent = paused ? (pct == null ? 'пауза' : `пауза · ${pct}%`)
+  li.querySelector('.bar i').style.width = `${stage && !paused ? 100 : pct ?? 0}%`;
+  const status = li.querySelector('.status');
+  status.textContent = paused ? (pct == null ? 'Пауза' : `Пауза · ${progressText(job)}`)
     : !started ? 'запуск…'
-    : pct == null ? '…' : `${pct}%`;
+    : progressText(job);
+  status.title = status.textContent;
   const toggle = li.querySelector('.toggle');
   const action = paused ? 'resume' : 'pause';
   if (toggle.dataset.action !== action) {
@@ -155,8 +165,10 @@ function updateRow(li, {title, pct, started, paused, own}) {
     toggle.replaceChildren(icon(action));
   }
   toggle.title = paused ? 'Продолжить' : 'Пауза';
-  // Пауза — только у загрузки, которую помощник уже принял.
-  toggle.disabled = !paused && !started;
+  toggle.setAttribute('aria-label', toggle.title);
+  // Пауза — только у загрузки, которую помощник уже принял, и не во время склейки и конвертации:
+  // их yt-dlp заново не продолжит.
+  toggle.disabled = !paused && (!started || Boolean(stage));
 }
 
 // Отмена удаляет недокачанное, поэтому нужен второй клик в течение 3 с.

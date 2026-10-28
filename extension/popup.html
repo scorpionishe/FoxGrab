@@ -25,12 +25,17 @@
   <div id="modes" class="modes" role="radiogroup" aria-label="Режим"></div>
   <p id="note" class="note"></p>
 
+  <div id="jobs-head" class="jobs-head"></div>
   <ul id="jobs" class="jobs"></ul>
 
   <footer>
-    <button id="open-dir" class="link" type="button">Открыть папку</button>
-    <span id="dir" class="dir"></span>
-    <button id="options" class="link" type="button">Настройки</button>
+    <button id="open-dir" class="folder" type="button" title="Открыть папку">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/></svg>
+      <span id="dir" class="dir"></span>
+    </button>
+    <button id="options" class="icon" type="button" title="Настройки" aria-label="Настройки">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h7M12.5 4.5h1M2.5 11.5h1M6.5 11.5h7"/><circle cx="11" cy="4.5" r="1.5"/><circle cx="5" cy="11.5" r="1.5"/></svg>
+    </button>
   </footer>
 
   <script src="common.js"></script>
