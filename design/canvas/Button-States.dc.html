@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>FoxGrab — кнопка в панели: состояния</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.fx{--chrome:#e8e8ed;--bg:#ffffff;--sf:#f4f4f7;--bd:#dedee5;--tx:#15141a;--mu:#5b5b66;--hv:#dcdce3;--tr:#c9c9d2;--ok:#0b7a5f;--err:#c4302b;--video-fg:#c42a25;--video-bg:#b3261e;--other:#5b5b66;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--tx)}
+.fx.dark{--chrome:#1c1b22;--bg:#2b2a33;--sf:#35343e;--bd:#4f4e59;--tx:#fbfbfe;--mu:#bfbfc9;--hv:#42414d;--tr:#5f5e6a;--ok:#54d1a4;--err:#ff8a80;--video-fg:#ff8a82;--other:#8f8f9d}
+</style>
+</helmet>
+<div class="fx {{theme}}" style="width: 1000px; min-height: 520px; box-sizing: border-box; background: var(--bg); padding: 28px 32px; display: flex; flex-direction: column; gap: 28px">
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: baseline; gap: 12px">
+      <h2 style="margin: 0; font-size: 15px">А · текстовый бейдж</h2>
+      <span style="font-size: 12px; color: var(--mu)">как сейчас + состояние ошибки</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg></span></div>
+        <span style="font-size: 12px; text-align: center">Готова</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg><span style="position: absolute; right: -4px; bottom: -3px; min-width: 16px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #b3261e; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">…</span></span></div>
+        <span style="font-size: 12px; text-align: center">Запуск</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg><span style="position: absolute; right: -4px; bottom: -3px; min-width: 16px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #b3261e; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">62</span></span></div>
+        <span style="font-size: 12px; text-align: center">Идёт, своя вкладка</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg><span style="position: absolute; right: -4px; bottom: -3px; min-width: 16px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #b3261e; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">II</span></span></div>
+        <span style="font-size: 12px; text-align: center">Пауза</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4.9 12.85V3.72L13.45 1.67V11.68" stroke="#e88400" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path><ellipse cx="3.73" cy="12.85" rx="2.06" ry="2.36" fill="#e88400"></ellipse><ellipse cx="12.26" cy="11.68" rx="2.06" ry="2.36" fill="#e88400"></ellipse></svg><span style="position: absolute; right: -4px; bottom: -3px; min-width: 16px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #5b5b66; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">↓2</span></span></div>
+        <span style="font-size: 12px; text-align: center">Идут на других вкладках</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg><span style="position: absolute; right: -4px; bottom: -3px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #c4302b; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">!</span></span></div>
+        <span style="font-size: 12px; text-align: center">Ошибка · новое</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; opacity: 0.4"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg></span></div>
+        <span style="font-size: 12px; text-align: center">Служебная страница</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="height: 1px; background: var(--bd)"></div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: baseline; gap: 12px">
+      <h2 style="margin: 0; font-size: 15px">Б и В · кольцо прогресса</h2>
+      <span style="font-size: 12px; color: var(--mu)">иконка рисуется в фоне (OffscreenCanvas → action.setIcon), бейдж — только для числа и «!»</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"></path></svg></span></div>
+        <span style="font-size: 12px; text-align: center">Готова (Б: общий значок)</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" style="position: absolute; inset: 0"><circle cx="16" cy="16" r="13" fill="none" stroke="var(--tr)" stroke-width="2.5"></circle><circle cx="16" cy="16" r="13" fill="none" stroke="var(--video-fg)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="12 81.7" transform="rotate(30 16 16)"></circle></svg><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg></span></div>
+        <span style="font-size: 12px; text-align: center">Запуск (дуга крутится)</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" style="position: absolute; inset: 0"><circle cx="16" cy="16" r="13" fill="none" stroke="var(--tr)" stroke-width="2.5"></circle><circle cx="16" cy="16" r="13" fill="none" stroke="var(--video-fg)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="50.6 81.7" transform="rotate(-90 16 16)"></circle></svg><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg></span></div>
+        <span style="font-size: 12px; text-align: center">Идёт · 62%</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" style="position: absolute; inset: 0"><circle cx="16" cy="16" r="13" fill="none" stroke="var(--tr)" stroke-width="2.5"></circle><circle cx="16" cy="16" r="13" fill="none" stroke="var(--video-fg)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="50.6 81.7" transform="rotate(-90 16 16)" opacity="0.4"></circle></svg><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="var(--tx)" stroke-width="2.4" stroke-linecap="round"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg></span></div>
+        <span style="font-size: 12px; text-align: center">Пауза</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" style="position: absolute; inset: 0"><circle cx="16" cy="16" r="13" fill="none" stroke="var(--tr)" stroke-width="2.5"></circle><circle cx="16" cy="16" r="13" fill="none" stroke="var(--other)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="32 81.7" transform="rotate(-90 16 16)"></circle></svg><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4.9 12.85V3.72L13.45 1.67V11.68" stroke="#e88400" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path><ellipse cx="3.73" cy="12.85" rx="2.06" ry="2.36" fill="#e88400"></ellipse><ellipse cx="12.26" cy="11.68" rx="2.06" ry="2.36" fill="#e88400"></ellipse></svg><span style="position: absolute; right: -5px; top: -4px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #5b5b66; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">2</span></span></div>
+        <span style="font-size: 12px; text-align: center">Другие вкладки: серое кольцо, общий %</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" style="position: absolute; inset: 0"><circle cx="16" cy="16" r="13" fill="none" stroke="var(--err)" stroke-width="2.5"></circle></svg><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.25" y="3" width="13.5" height="10" rx="2.75" stroke="#e5322d" stroke-width="1.5"></rect><path d="M6.4 5.75v4.5a.45.45 0 0 0 .68.39l3.75-2.25a.45.45 0 0 0 0-.78L7.08 5.36a.45.45 0 0 0-.68.39z" fill="#e5322d"></path></svg><span style="position: absolute; right: -5px; top: -4px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #c4302b; color: #ffffff; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center">!</span></span></div>
+        <span style="font-size: 12px; text-align: center">Ошибка</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="width: 100%; height: 64px; border-radius: 8px; background: var(--chrome); display: grid; place-items: center"><span style="position: relative; width: 32px; height: 32px; border-radius: 6px; background: var(--hv); display: grid; place-items: center"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" style="position: absolute; inset: 0"><circle cx="16" cy="16" r="13" fill="none" stroke="var(--ok)" stroke-width="2.5"></circle></svg><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--ok)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"></path></svg></span></div>
+        <span style="font-size: 12px; text-align: center">Готово · 3 с</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1000,"height":520}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { theme: this.props.theme === 'dark' ? 'dark' : '' };
+  }
+}
+</script>
+</body>
+</html>

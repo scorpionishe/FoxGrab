@@ -1,126 +1,138 @@
-:root {
-  color-scheme: light dark;
-  --bg: #ffffff;
-  --text: #1f1d24;
-  --muted: #6b6875;
-  --border: #e3e0e8;
-  --hover: #f0eef4;
-  --track: #e9e7ee;
-  --accent: #6b4fbb;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #2b2a33;
-    --text: #ecebf0;
-    --muted: #a19eac;
-    --border: #45424d;
-    --hover: #3a3842;
-    --track: #45424d;
-    --accent: #a98cff;
-  }
-}
-
 body {
-  width: 340px;
+  width: 360px;
   margin: 0;
   padding: 12px;
   background: var(--bg);
-  color: var(--text);
-  font: 13px/1.4 -apple-system, system-ui, sans-serif;
+  color: var(--tx);
+  font: var(--font);
 }
 
 button { font: inherit; color: inherit; }
 
+/* Страница вкладки: значок сайта (без него — глобус), заголовок, домен. */
+.page { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+
+.favicon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--sf);
+  color: var(--mu);
+}
+
+.favicon > * { grid-area: 1 / 1; }
+.favicon img { width: 16px; height: 16px; }
+.globe { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.favicon:has(img:not([hidden])) .globe { display: none; }
+
+.page-text { flex: 1; min-width: 0; }
+.page-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.page-host { font-size: 12px; color: var(--mu); }
+
 .download {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
-  padding: 9px 12px;
+  height: 36px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 8px;
-  /* Цвет режима, затемнённый на четверть: на оранжевом MP3 и зелёной Обложке белый текст иначе не читается
-     (контраст 2.7 и 3.3 при норме 4.5). */
-  background: color-mix(in srgb, var(--mode, var(--accent)) 75%, #000);
-  color: #fff;
+  border-radius: 6px;
+  /* --<режим>-bg из tokens.css: тёмный вариант цвета режима, белый текст на нём читается (≥ 4.5). */
+  background: var(--mode-bg, var(--accent));
+  color: #ffffff;
   font-weight: 600;
   cursor: pointer;
 }
 
+.download svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+.download:disabled svg { display: none; }
+
 .download:disabled {
-  background: var(--track);
-  color: var(--muted);
+  background: var(--tr);
+  color: var(--mu);
   cursor: default;
 }
 
-.modes { display: flex; gap: 6px; margin-top: 8px; }
+/* Выбор режима — сегменты; на сайте со своим режимом (Mixcloud, Bandcamp) их нет. */
+.modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 8px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--sf);
+}
+
 .modes:empty { display: none; }
 
 .mode {
-  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 5px 6px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: none;
+  gap: 6px;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--mu);
   cursor: pointer;
 }
 
-.mode img { width: 15px; height: 15px; }
-.mode:hover { background: var(--hover); }
-.mode.on { border-color: var(--mode); box-shadow: 0 0 0 1px var(--mode); }
+.mode img { width: 14px; height: 14px; }
+.mode:hover { color: var(--tx); }
+.mode[aria-checked="true"] { background: var(--bg); color: var(--tx); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+.mode:focus-visible, .download:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.jobs {
-  list-style: none;
+.note { margin: 6px 0 0; font-size: 12px; color: var(--mu); }
+.note:empty { display: none; }
+
+.jobs-head {
   margin: 12px -12px 0;
-  padding: 0;
-  border-top: 1px solid var(--border);
+  padding: 10px 12px 4px;
+  border-top: 1px solid var(--bd);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu);
 }
 
-.jobs:empty::after {
-  content: 'Загрузок нет';
-  display: block;
-  padding: 10px 12px 0;
-  color: var(--muted);
-}
+.jobs { list-style: none; margin: 0 -12px; padding: 0; }
 
+/* Строка загрузки: иконка режима · название, полоса, прогресс · пауза и отмена.
+   Колонки действий фиксированной ширины: "Удалить?" занимает обе и не сдвигает строку. */
 .job {
   display: grid;
-  /* Колонки действий фиксированной ширины: "Удалить?" занимает обе и не сдвигает строку. */
-  grid-template-columns: 1fr 30px 30px;
-  grid-template-rows: auto auto;
-  column-gap: 2px;
+  grid-template-columns: 16px minmax(0, 1fr) 32px 32px;
+  column-gap: 8px;
   align-items: center;
-  padding: 8px 8px 8px 12px;
-  border-bottom: 1px solid var(--border);
+  padding: 8px 6px 8px 12px;
 }
 
-.title {
-  grid-column: 1;
+/* Начатые на этой вкладке — сверху и на подложке. */
+.job.own { background: var(--sf); }
+
+.job > img { width: 16px; height: 16px; }
+.job-body { min-width: 0; }
+
+.title, .status {
+  display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.job.own .title { font-weight: 600; }
-
-.meter {
-  grid-column: 1;
-  grid-row: 2;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-  min-width: 0;
-}
-
 .bar {
-  flex: 1;
   height: 4px;
+  margin: 6px 0 4px;
   border-radius: 2px;
-  background: var(--track);
+  background: var(--tr);
   overflow: hidden;
 }
 
@@ -134,20 +146,13 @@ button { font: inherit; color: inherit; }
 
 .job.paused .bar i { opacity: .45; }
 
-.status {
-  flex: none;
-  min-width: 52px;
-  text-align: right;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
+.status { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--mu); }
 
-.act {
-  grid-row: 1 / 3;
+.act, .icon {
   display: grid;
   place-items: center;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -155,37 +160,139 @@ button { font: inherit; color: inherit; }
   cursor: pointer;
 }
 
-.toggle { grid-column: 2; }
-.cancel { grid-column: 3; }
+.toggle { grid-column: 3; }
+.cancel { grid-column: 4; }
 .act svg { width: 14px; height: 14px; fill: currentColor; }
-.act:hover { background: var(--hover); }
+.act:hover, .icon:hover, .folder:hover { background: var(--hv); }
 .act:disabled { opacity: .35; cursor: default; background: none; }
-.act.cancel.confirm { grid-column: 2 / 4; color: #fff; background: #c4302b; font-size: 12px; font-weight: 600; }
-.job:has(.confirm) .toggle { visibility: hidden; }
+.act.cancel.confirm { grid-column: 3 / 5; width: auto; color: #ffffff; background: #c4302b; font-size: 12px; font-weight: 600; }
+.job:has(.confirm) .toggle { display: none; }
 
-footer {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-top: 10px;
+/* Неудавшаяся загрузка: карточка на --errbg — название, причина (до трёх строк), "Повторить", "Журнал", "Скрыть". */
+.failed {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+  margin: 4px 8px 8px;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--errbg);
 }
 
-.link {
-  padding: 0;
+.failed > svg { width: 16px; height: 16px; margin-top: 1px; fill: none; stroke: var(--err); stroke-width: 1.6; stroke-linecap: round; }
+.failed-body { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.failed .title { font-weight: 600; }
+
+.reason {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: var(--err);
+}
+
+.failed-actions { display: flex; gap: 6px; }
+
+.failed-actions button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
   border: 0;
+  border-radius: 6px;
   background: none;
-  color: var(--accent);
+  color: var(--mu);
   cursor: pointer;
 }
 
-.link:hover { text-decoration: underline; }
+.failed-actions .retry { border: 1px solid var(--bd); background: var(--bg); color: var(--tx); }
+.retry svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.failed-actions button:hover { background: var(--hv); }
+.failed-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.act:focus-visible, .icon:focus-visible, .folder:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-.dir {
+/* "Готово": последние файлы. Справа — сколько прошло, при наведении и фокусе — "В Finder" на его месте.
+   Удалённый или перемещённый файл — серая строка с "Файл не найден". */
+.done { margin: 0 -12px; border-top: 1px solid var(--bd); }
+
+.done-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 2px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mu);
+}
+
+.clear {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--mu);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.done-list { list-style: none; margin: 0; padding: 0 0 2px; }
+
+.done-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.done-row img { width: 16px; height: 16px; }
+.done-row .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ago, .hint { grid-area: 1 / 3; font-size: 12px; }
+.ago { color: var(--mu); font-variant-numeric: tabular-nums; }
+.hint { display: none; align-items: center; gap: 4px; }
+.hint svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.done-row:hover, .clear:hover { background: var(--hv); }
+.done-row:hover .hint, .done-row:focus-visible .hint { display: flex; }
+.done-row:hover .ago, .done-row:focus-visible .ago { display: none; }
+.done-row:focus-visible, .clear:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.missing .name, .missing .hint { color: var(--mu); }
+.missing img { opacity: .45; }
+
+/* Подвал: папка загрузок (клик открывает её) и настройки. */
+footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 -12px -12px;
+  padding: 6px;
+  border-top: 1px solid var(--bd);
+}
+
+.folder {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--muted);
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
 }
+
+footer svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.dir { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

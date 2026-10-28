@@ -9,6 +9,7 @@ import hashlib
 import json
 import logging
 import os
+import platform
 import re
 import shutil
 import signal
@@ -77,6 +78,35 @@ STALE = 7 * 86400  # недокачанное, которое не трогал�
 
 NO_YTDLP = 'не найден yt-dlp: brew install yt-dlp'
 
+# Частые причины ошибок yt-dlp — человеческими словами для панели и уведомления; полный текст остаётся в журнале.
+# Порядок важен: "Sign in to confirm your age" и "Private video. Sign in…" — раньше общего "войди".
+REASONS = [
+    (r'confirm your age|age-restricted|inappropriate for some users',
+     'YouTube просит подтвердить возраст: войди в аккаунт YouTube в Firefox'),
+    (r'not a bot', 'YouTube принял за бота: войди в аккаунт YouTube в Firefox'),
+    (r'members-only|members on level|join this channel', 'видео только для спонсоров канала'),
+    (r'private video', 'видео закрыто автором'),
+    (r'sign in|log ?in|cookies for the authentication', 'сайт просит войти: войди в аккаунт в Firefox'),
+    (r'ffmpeg (is )?not (installed|found)', 'не найден ffmpeg: brew install ffmpeg'),
+    (r'unsupported url', 'сайт не поддерживается yt-dlp'),
+    (r'geo restriction|not available (in|from) your (country|location)|available in your country',
+     'видео недоступно из этой страны'),
+    (r"content isn't available, try again later|rate-limited", 'YouTube временно ограничил загрузки: повтори через час'),
+    (r'video unavailable|has been removed|no longer available', 'видео удалено или недоступно'),
+    (r'http error 403', 'сайт отказал в доступе (HTTP 403): повтори или обнови yt-dlp'),
+    (r'no space left|disk quota exceeded', 'не хватило места на диске'),
+    (r'nodename nor servname|name resolution|timed out|connection (refused|reset)|network is unreachable',
+     'нет связи с сайтом'),
+]
+
+# Строка прогресса: процент, номер ролика в списке и их число, скачано байт, размер, оценка размера, осталось секунд.
+# Неизвестное поле yt-dlp печатает как NA.
+PROGRESS = ('download:FGPCT %(progress._percent_str)s %(info.playlist_autonumber)s %(info.n_entries)s '
+            '%(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.eta)s')
+# Этапы после скачивания — по строкам постобработчиков yt-dlp; расширение показывает их вместо процента.
+STAGES = {'[Merger]': 'merge', '[FixupM3u8]': 'merge', '[ExtractAudio]': 'audio',
+          '[EmbedThumbnail]': 'tags', '[Metadata]': 'tags'}
+
 lock = threading.Lock()
 running = {}  # job → yt-dlp
 
@@ -139,7 +169,9 @@ def latest_release(url):
         raise ValueError('страница артиста не ответила за минуту')
     release = out.stdout.strip().splitlines()[-1:]
     if out.returncode or not release:
-        raise ValueError(f'на странице артиста не нашлось релизов: {explain(out.stderr.splitlines(), out.returncode)}')
+        error = explain(out.stderr.splitlines(), out.returncode)
+        log.info('страница артиста %s: %s', url, error)
+        raise ValueError(f'на странице артиста не нашлось релизов: {human(error)}')
     return release[0]
 
 
@@ -174,6 +206,11 @@ def explain(lines, code):
     return text[:300]
 
 
+def human(text):
+    """Причина ошибки для расширения: частая — человеческими словами (REASONS), остальное — как есть."""
+    return next((reason for pattern, reason in REASONS if re.search(pattern, text, re.I)), text)
+
+
 def watch(job, proc, tmp):
     """Следит за yt-dlp до конца. Любой сбой наблюдения (кривой вывод, обрыв связи) задачу закрывает:
     иначе расширение ждало бы её конца вечно, а повтор упирался бы в "уже скачивается"."""
@@ -193,12 +230,26 @@ def watch(job, proc, tmp):
                 pass  # Firefox уже закрыл порт
 
 
-def percent(fields):
-    """Процент из строки FGPCT; в альбоме — по всему альбому: "45.3% 03 13" → (2 + 0.453) / 13."""
+def number(text):
+    """Целое из поля строки прогресса; NA и прочее нечисловое — None."""
+    try:
+        return int(float(text))
+    except ValueError:
+        return None
+
+
+def progress(fields):
+    """Строка FGPCT (без метки) → поля события progress. В альбоме процент — по всему альбому:
+    "45.3% 03 13" → (2 + 0.453) / 13, а item/items — номер трека и их число; байты и ETA — текущего трека.
+    total — размер, а если yt-dlp его не знает (HLS) — оценка, тогда estimate."""
     pct = float(fields[0].rstrip('%'))
-    if len(fields) == 3 and fields[1].isdigit() and fields[2].isdigit() and int(fields[2]) > 1:
-        pct = ((int(fields[1]) - 1) * 100 + pct) / int(fields[2])
-    return int(pct)
+    item, items, done, total, guess, eta = (number(f) for f in (fields[1:7] + ['NA'] * 6)[:6])
+    if item and items and items > 1:
+        pct = ((item - 1) * 100 + pct) / items
+    else:
+        item = items = None
+    return {'pct': int(pct), 'done': done, 'total': total or guess, 'estimate': not total and bool(guess),
+            'eta': eta, 'item': item, 'items': items}
 
 
 def follow(job, proc, tmp):
@@ -206,18 +257,24 @@ def follow(job, proc, tmp):
     errors = []
     reader = threading.Thread(target=lambda: errors.extend(proc.stderr), daemon=True)
     reader.start()
-    files, last = [], -1
+    files, sent, sent_at, stage = [], None, 0, None
     for line in proc.stdout:
         if line.startswith('FGPCT'):
             try:
-                pct = percent(line.split()[1:])
+                state = progress(line.split()[1:])
             except (IndexError, ValueError):
                 continue
-            if pct != last:
-                last = pct
-                send({'event': 'progress', 'job': job, 'pct': pct})
+            stage = None  # следующий трек альбома после конвертации предыдущего
+            now = time.monotonic()
+            # Событие — при смене процента или трека, а без них раз в секунду: размер и ETA меняются всё время.
+            if sent is None or (state['pct'], state['item']) != (sent['pct'], sent['item']) or now - sent_at >= 1:
+                sent, sent_at = state, now
+                send({'event': 'progress', 'job': job, **state})
         elif line.startswith('FGFILE '):
             files.append(line[7:].rstrip('\n'))
+        elif STAGES.get(line.split(' ', 1)[0], stage) != stage:
+            stage = STAGES[line.split(' ', 1)[0]]
+            send({'event': 'progress', 'job': job, **(sent or {'pct': None}), 'stage': stage})
     # Альбом — несколько файлов: в уведомлении и в Finder их папка.
     file = (files[0] if len(files) == 1 else os.path.commonpath(files)) if files else None
     proc.wait()
@@ -237,8 +294,9 @@ def follow(job, proc, tmp):
         log.info('%s: yt-dlp ничего не сохранил (%.0f с)', job, took)
         send({'event': 'error', 'job': job, 'error': 'yt-dlp ничего не сохранил'})
     else:
-        log.info('%s: yt-dlp завершился с кодом %s за %.0f с: %s', job, proc.returncode, took, explain(errors, proc.returncode))
-        send({'event': 'error', 'job': job, 'error': explain(errors, proc.returncode)})
+        error = explain(errors, proc.returncode)
+        log.info('%s: yt-dlp завершился с кодом %s за %.0f с: %s', job, proc.returncode, took, error)
+        send({'event': 'error', 'job': job, 'error': human(error)})
 
 
 def download(msg):
@@ -257,7 +315,7 @@ def download(msg):
     # Ссылку "ролик + плейлист" --no-playlist сводит к самому ролику. Альбом Bandcamp — целиком.
     playlist = [] if is_album(mode, target) else ['--no-playlist', '--playlist-items', '1']
     args = ['yt-dlp', *playlist, '--newline', '--progress',
-            '--progress-template', 'download:FGPCT %(progress._percent_str)s %(info.playlist_autonumber)s %(info.n_entries)s',
+            '--progress-template', PROGRESS,
             *paths, *mode_args(mode, target), '--', target]
     try:
         # errors='replace': один не-UTF-8 байт в выводе (имя файла, строка ffmpeg) не должен ронять наблюдение.
@@ -295,6 +353,16 @@ def stop(job, why):
         halt(proc, why)
 
 
+def version(program, pattern, flag='--version'):
+    """Версия программы из первой строки её вывода; программы нет или вывод не тот — None."""
+    try:
+        out = subprocess.run([program, flag], capture_output=True, text=True, env=ENV, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    found = re.match(pattern, out)
+    return found[1] if found else None
+
+
 def handle(msg):
     cmd = msg.get('cmd')
     for line in msg.get('trace') or []:
@@ -303,11 +371,12 @@ def handle(msg):
         log.info('команда %s', cmd)
     try:
         if cmd == 'ping':
-            try:
-                out = subprocess.run(['yt-dlp', '--version'], capture_output=True, text=True, env=ENV)
-            except FileNotFoundError:
+            # Карточка помощника в настройках. Без yt-dlp — ошибка, как и раньше: настройки 1.3 ждут только ytdlp.
+            ytdlp = version('yt-dlp', r'(\S+)')
+            if not ytdlp:
                 raise ValueError(NO_YTDLP)
-            result = {'ytdlp': out.stdout.strip() or 'не найден'}
+            result = {'ytdlp': ytdlp, 'ffmpeg': version('ffmpeg', r'ffmpeg version (\S+)', '-version'),
+                      'deno': version('deno', r'deno (\S+)'), 'python': platform.python_version()}
         elif cmd == 'check_dir':
             result = {'path': resolve_dir(msg.get('dir'))}
         elif cmd == 'download':
@@ -324,6 +393,13 @@ def handle(msg):
             result = {}
         elif cmd == 'reveal':
             subprocess.run(['open', '-R', msg['path']], check=True)
+            result = {}
+        elif cmd == 'exists':
+            # Список "Готово": файл, удалённый или перемещённый в Finder, панель показывает серым.
+            result = {'exists': [os.path.exists(path) for path in msg.get('paths') or []]}
+        elif cmd == 'open-log':
+            # "Журнал" на карточке ошибки: Консоль показывает журнал целиком и дописывает новые строки.
+            subprocess.run(['open', '-a', 'Console', LOG_FILE], check=True)
             result = {}
         else:
             raise ValueError(f'неизвестная команда: {cmd}')

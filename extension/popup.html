@@ -3,18 +3,47 @@
 <head>
   <meta charset="utf-8">
   <title>FoxGrab</title>
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <button id="download" class="download" type="button"></button>
-  <div id="modes" class="modes"></div>
+  <header class="page">
+    <span class="favicon" aria-hidden="true">
+      <svg class="globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg>
+      <img id="favicon" alt="" hidden>
+    </span>
+    <div class="page-text">
+      <div id="page-title" class="page-title"></div>
+      <div id="page-host" class="page-host"></div>
+    </div>
+  </header>
 
+  <button id="download" class="download" type="button">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>
+    <span id="download-label"></span>
+  </button>
+  <div id="modes" class="modes" role="radiogroup" aria-label="Режим"></div>
+  <p id="note" class="note"></p>
+
+  <div id="jobs-head" class="jobs-head"></div>
   <ul id="jobs" class="jobs"></ul>
 
+  <section id="done" class="done" hidden>
+    <div class="done-head">
+      <span>Готово</span>
+      <button id="clear-done" class="clear" type="button">Очистить</button>
+    </div>
+    <ul id="done-list" class="done-list"></ul>
+  </section>
+
   <footer>
-    <button id="open-dir" class="link" type="button">Открыть папку</button>
-    <span id="dir" class="dir"></span>
-    <button id="options" class="link" type="button">Настройки</button>
+    <button id="open-dir" class="folder" type="button" title="Открыть папку">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/></svg>
+      <span id="dir" class="dir"></span>
+    </button>
+    <button id="options" class="icon" type="button" title="Настройки" aria-label="Настройки">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h7M12.5 4.5h1M2.5 11.5h1M6.5 11.5h7"/><circle cx="11" cy="4.5" r="1.5"/><circle cx="5" cy="11.5" r="1.5"/></svg>
+    </button>
   </footer>
 
   <script src="common.js"></script>
