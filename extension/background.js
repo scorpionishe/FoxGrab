@@ -290,7 +290,7 @@ async function showTab(tab, {mode: chosen, dir}) {
     text = `↓${others.length}`;
   }
 
-  const head = isPage(url) ? `FoxGrab: ${MODES[mode].title} → ${dir}` : 'FoxGrab: на этой странице нечего скачивать';
+  const head = canGrab(url) ? `FoxGrab: ${MODES[mode].title} → ${dir}` : 'FoxGrab: на этой странице нечего скачивать';
   const lines = [
     ...jobsFor(tabId).map(([, job]) => `${progress(job)} · ${job.title}`),
     ...[...failed.values()].map(item => `Ошибка · ${item.title}`),
@@ -300,8 +300,8 @@ async function showTab(tab, {mode: chosen, dir}) {
     browser.action.setBadgeText({windowId, text}),
     browser.action.setBadgeBackgroundColor({windowId, color}),
     browser.action.setTitle({windowId, title: [head, ...lines].join('\n')}),
-    // На служебной странице скачивать нечего, но панель загрузок и ошибок открываться должна.
-    isPage(url) || jobs.size || unseen() ? browser.action.enable(tabId) : browser.action.disable(tabId),
+    // Где скачивать нечего, кнопка неактивна, но панель загрузок и ошибок открываться должна.
+    canGrab(url) || jobs.size || unseen() ? browser.action.enable(tabId) : browser.action.disable(tabId),
   ]);
 }
 
@@ -318,7 +318,7 @@ function cleanTitle(title = '') {
 async function startDownload(tab) {
   const {mode: chosen} = await getSettings();
   const url = tab.url || '';
-  if (!isPage(url)) {
+  if (!canGrab(url)) {
     notify('Нечего скачивать', 'На этой вкладке нет страницы с видео или звуком.');
     return;
   }
@@ -493,6 +493,7 @@ async function panelState(tabId, {mode: chosen, dir}) {
   const current = [...jobs].find(([, job]) => job.url === url && job.mode === mode);
   return {
     page: isPage(url),
+    grab: canGrab(url),
     title: cleanTitle(tab?.title),
     host: hostOf(url),
     // Значок сайта: только http(s) и data:, служебные адреса (chrome:, moz-extension:) панели не показать.

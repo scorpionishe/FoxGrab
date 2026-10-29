@@ -54,16 +54,16 @@ $('favicon').addEventListener('error', () => { $('favicon').hidden = true; });
 // Кнопка "Скачать" — для страницы активной вкладки; скачивание той же страницы
 // в том же режиме уже идёт — кнопка неактивна, а на паузе — продолжает его.
 // На сайте со своим режимом — "Скачать с Mixcloud", иначе "Скачать · Видео".
-function renderDownload({page, mode, site, current}) {
+function renderDownload({grab, mode, site, current}) {
   const button = $('download');
   const {title, note} = MODES[mode];
   button.style.setProperty('--mode-bg', `var(--${mode}-bg)`);
-  button.disabled = !page || Boolean(current && !current.paused);
-  $('download-label').textContent = !page ? 'На этой странице нечего скачивать'
+  button.disabled = !grab || Boolean(current && !current.paused);
+  $('download-label').textContent = !grab ? 'На этой странице нечего скачивать'
     : !current ? (site ? `Скачать с ${title}` : `Скачать · ${title}`)
     : current.paused ? `Продолжить · ${title}`
     : 'Эта страница уже скачивается';
-  $('note').textContent = page ? note : '';
+  $('note').textContent = grab ? note : '';
 }
 
 // Режимы на выбор; на сайте со своим режимом (Mixcloud, Bandcamp) выбирать нечего — ряда нет,

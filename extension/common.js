@@ -72,6 +72,29 @@ const siteMode = (url = '') => Object.keys(MODES).find(key => MODES[key].site?.t
 // Режим для страницы: режим её сайта, иначе выбранный в настройках.
 const modeFor = (url, chosen) => siteMode(url) || chosen;
 
+const YOUTUBE_HOST = /^((www|m|music)\.)?youtube\.com$/;
+// Разделы Mixcloud, а не профили; '' — главная.
+const MIXCLOUD_SECTIONS = new Set(['', 'discover', 'search', 'dashboard', 'settings', 'upload']);
+
+// Есть ли на странице что скачать: ролик, плейлист или канал YouTube, выпуск или профиль Mixcloud,
+// страница артиста Bandcamp. Главная, поиск и ленты сайтов — нет. Другие сайты — тоже нет:
+// там yt-dlp отвечал "Unsupported URL".
+function canGrab(url = '') {
+  if (!isPage(url)) return false;
+  const {hostname, pathname, searchParams} = new URL(url);
+  if (hostname === 'youtu.be') return pathname.length > 1;
+  if (YOUTUBE_HOST.test(hostname)) {
+    if (pathname === '/watch') return searchParams.has('v');
+    if (pathname === '/playlist') return searchParams.has('list');
+    return /^\/(@|(shorts|live|embed|channel|c|user|browse)\/.)/.test(pathname);
+  }
+  const site = siteMode(url);
+  if (site === 'mixcloud') return !MIXCLOUD_SECTIONS.has(pathname.split('/')[1]);
+  // bandcamp.com без поддомена артиста — витрина и страницы слушателей.
+  if (site === 'bandcamp') return !/^((www|daily)\.)?bandcamp\.com$/.test(hostname);
+  return false;
+}
+
 async function getSettings() {
   const stored = await browser.storage.local.get(Object.keys(DEFAULTS));
   const settings = {...DEFAULTS, ...stored};
