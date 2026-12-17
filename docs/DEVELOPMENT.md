@@ -56,8 +56,9 @@
 
 1. Поднять `version` в `extension/manifest.json`: addons.mozilla.org не подписывает одну версию дважды.
 2. `./sign.sh` — `web-ext lint` и подпись в скрытом канале (unlisted), результат — `web-ext-artifacts/foxgrab-<версия>.xpi` (вне git). Ключи AMO — `WEB_EXT_API_KEY` / `WEB_EXT_API_SECRET` в `~/.zshrc.local`, `sign.sh` читает только их; версия web-ext закреплена в скрипте.
-3. Закоммитить, запушить, выпустить релиз: `gh release create v<версия> web-ext-artifacts/foxgrab-<версия>.xpi --title "FoxGrab <версия>" --notes "..."`.
-4. Поставить xpi из релиза на каждом маке.
+3. Обновить `updates.json` в корне (добавить новую версию со ссылкой на релиз и `sha256` из `shasum -a 256 web-ext-artifacts/foxgrab-<версия>.xpi`), чтобы Firefox обновлял расширение автоматически.
+4. Закоммитить, запушить, выпустить релиз: `gh release create v<версия> web-ext-artifacts/foxgrab-<версия>.xpi --title "FoxGrab <версия>" --notes "..."`.
+5. Поставить xpi из релиза на каждом маке (дальше версии с `update_url` будут обновляться сами).
 
 Правка только помощника переподписи не требует.
 

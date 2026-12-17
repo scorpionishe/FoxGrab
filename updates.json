@@ -1,0 +1,18 @@
+{
+  "addons": {
+    "foxgrab@scorpionishe.ru": {
+      "updates": [
+        {
+          "version": "1.4.3",
+          "update_link": "https://github.com/scorpionishe/FoxGrab/releases/download/v1.4.3/foxgrab-1.4.3.xpi",
+          "update_hash": "sha256:f8263a2aaf2366574643ff5ce8e3f0670f13f9b8af10ccec5f0b0303a67ec5be",
+          "applications": {
+            "gecko": {
+              "strict_min_version": "142.0"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

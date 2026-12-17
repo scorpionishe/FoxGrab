@@ -22,7 +22,7 @@ web_ext() {
     npx --yes "$WEB_EXT" "$@"
 }
 
-web_ext lint --source-dir extension
+web_ext lint --self-hosted --source-dir extension
 web_ext sign --source-dir extension --artifacts-dir web-ext-artifacts --channel unlisted
 
 # web-ext называет файл хешем; переименовываем в foxgrab-<версия>.xpi. Без nullglob несовпавший
