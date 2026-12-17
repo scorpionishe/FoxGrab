@@ -11,6 +11,7 @@ import logging
 import os
 import platform
 import re
+import secrets
 import shutil
 import signal
 import struct
@@ -18,6 +19,7 @@ import subprocess
 import sys
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # Firefox запускает помощника с голым PATH: без brew yt-dlp не найдёт ffmpeg и deno.
 ENV = dict(os.environ, PATH='/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin')
@@ -109,6 +111,47 @@ STAGES = {'[Merger]': 'merge', '[FixupM3u8]': 'merge', '[ExtractAudio]': 'audio'
 
 lock = threading.Lock()
 running = {}  # job → yt-dlp
+hold_lock = threading.Lock()
+hold_stop = threading.Event()
+hold_url = None
+
+
+def ensure_hold_server():
+    """Поднимает локальный HTTP-сервер, удерживающий фиктивную загрузку в Firefox.
+    Пока она активна, Firefox при закрытии показывает предупреждение об активных загрузках."""
+    global hold_url
+    with hold_lock:
+        if hold_url:
+            return hold_url
+        token = secrets.token_urlsafe(16)
+        path = f'/hold/{token}'
+
+        class HoldHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path != path:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/octet-stream')
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                try:
+                    while not hold_stop.is_set():
+                        self.wfile.write(b'\0')
+                        self.wfile.flush()
+                        hold_stop.wait(15)
+                except OSError:
+                    pass
+
+            def log_message(self, format, *args):
+                pass
+
+        server = ThreadingHTTPServer(('127.0.0.1', 0), HoldHandler)
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        hold_url = f'http://127.0.0.1:{server.server_address[1]}{path}'
+        log.info('hold-сервер: %s', hold_url)
+        return hold_url
 
 
 def send(msg):
@@ -327,7 +370,7 @@ def download(msg):
     running[job] = proc
     log.info('%s: %s %s%s → yt-dlp %d', job, mode, url, '' if target == url else f' ({target})', proc.pid)
     threading.Thread(target=watch, args=(job, proc, tmp), daemon=True).start()
-    return {}
+    return {'holdUrl': ensure_hold_server()}
 
 
 def halt(proc, why):
@@ -420,6 +463,7 @@ def main():
         log.exception('помощник упал, идущих загрузок: %d', len(running))
         raise
     finally:
+        hold_stop.set()
         # Порт закрыт (выход из браузера, перезагрузка расширения) или помощник упал: останавливаем
         # загрузки вместе с ffmpeg. Недокачанное остаётся во временной папке, yt-dlp докачает при повторе.
         for proc in list(running.values()):

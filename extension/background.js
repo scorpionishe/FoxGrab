@@ -19,6 +19,70 @@ const popups = new Map(); // порт открытой панели → вкла
 const FAILED_MAX = 10; // карточек ошибок в панели, старые уходят
 const DONE_MAX = 10;
 const ERROR_COLOR = '#c4302b'; // бейдж "!"
+const HOLD_URL_RE = /^http:\/\/127\.0\.0\.1:\d+\/hold\//;
+const HOLD_FILENAME = 'FoxGrab — идёт скачивание.tmp';
+
+let holdId = null; // id активной загрузки-якоря в browser.downloads (для диалога при выходе из Firefox)
+let holdStarting = null;
+let holdUrl = null;
+let holdDismissed = false;
+
+const hasActiveJobs = () => [...jobs.values()].some(job => !job.paused);
+
+async function cleanupStaleHolds() {
+  try {
+    const items = await browser.downloads.search({});
+    for (const item of items) {
+      if (!HOLD_URL_RE.test(item.url || '')) continue;
+      if (item.state === 'in_progress') {
+        await browser.downloads.cancel(item.id).catch(() => {});
+      }
+      await browser.downloads.erase({id: item.id}).catch(() => {});
+    }
+  } catch (e) {
+    log(`hold: очистка: ${e.message}`);
+  }
+}
+
+async function releaseHold() {
+  const id = holdId;
+  holdId = null;
+  if (id == null) return;
+  try {
+    await browser.downloads.cancel(id).catch(() => {});
+    await browser.downloads.erase({id}).catch(() => {});
+  } catch (e) {
+    log(`hold: сброс: ${e.message}`);
+  }
+}
+
+async function syncHold() {
+  if (!hasActiveJobs()) {
+    holdDismissed = false;
+    await releaseHold();
+    return;
+  }
+  if (holdDismissed || holdId != null || holdStarting || !holdUrl) return;
+  const url = holdUrl;
+  holdStarting = browser.downloads.download({
+    url,
+    filename: HOLD_FILENAME,
+    conflictAction: 'uniquify',
+    saveAs: false,
+  }).then(async id => {
+    holdStarting = null;
+    if (!hasActiveJobs() || holdDismissed) {
+      await browser.downloads.cancel(id).catch(() => {});
+      await browser.downloads.erase({id}).catch(() => {});
+      return;
+    }
+    holdId = id;
+  }).catch(e => {
+    holdStarting = null;
+    log(`hold: старт: ${e.message}`);
+  });
+  await holdStarting;
+}
 
 // Ошибки и "Готово" прошлой жизни фона. Всё, что читает или пишет failed и done, сначала ждёт восстановления.
 const restored = browser.storage.session.get(['failed', 'done'])
@@ -77,6 +141,7 @@ function connect() {
     for (const [id, job] of jobs) {
       if (job.started) fail(id, job, reason);
     }
+    syncHold();
     if (p.answered && [...jobs.values()].some(job => job.paused)) connect();
     refresh();
   });
@@ -139,8 +204,10 @@ function onJobEvent(msg) {
     done.splice(DONE_MAX);
     saveSession();
     notify('Скачано', file.split('/').pop(), `reveal:${file}`);
+    syncHold();
   } else {
     fail(id, job, error);
+    syncHold();
   }
   refresh();
 }
@@ -357,13 +424,16 @@ async function run(id) {
   // После паузы этап и ETA прошлого запуска уже неверны; процент и байты остаются до первого события.
   Object.assign(job, {stage: null, eta: null});
   try {
-    await request('download', {job: id, mode: job.mode, url: job.url, dir: job.dir});
+    const res = await request('download', {job: id, mode: job.mode, url: job.url, dir: job.dir});
+    if (res?.holdUrl) holdUrl = res.holdUrl;
     job.started = true;
     refresh(); // пауза доступна сразу, а не с первого процента
+    syncHold();
   } catch (e) {
     log(`${id}: не запустилась: ${e.message}`);
     if (!jobs.has(id)) return; // отменили, пока запускалась
     fail(id, job, e.message, 'Не запустилось');
+    syncHold();
     refresh();
     scheduleIdle();
   }
@@ -375,6 +445,7 @@ async function pause(id) {
   if (!job?.started) return;
   Object.assign(job, {started: false, paused: true});
   log(`${id}: пауза`);
+  syncHold();
   refresh();
   // Ошибка значит, что порт упал, а с ним помощник остановил и эту загрузку.
   await request('pause', {job: id}).catch(e => log(`${id}: пауза: ${e.message}`));
@@ -395,6 +466,7 @@ function cancel(id) {
   if (!job) return;
   jobs.delete(id);
   log(`${id}: отмена`);
+  syncHold();
   refresh();
   request('cancel', {job: id, mode: job.mode, url: job.url}).catch(e => log(`${id}: отмена: ${e.message}`));
 }
@@ -437,7 +509,7 @@ browser.menus.onShown.addListener(async (info, tab) => {
 // иначе вторая сборка падает на занятых id.
 let initDone = null;
 function init() {
-  initDone ??= Promise.all([buildMenus(), browser.action.setBadgeTextColor({color: '#ffffff'})]);
+  initDone ??= Promise.all([buildMenus(), browser.action.setBadgeTextColor({color: '#ffffff'}), cleanupStaleHolds()]);
   refresh();
 }
 
@@ -564,6 +636,19 @@ browser.notifications.onClicked.addListener(id => {
     request('reveal', {path: id.slice(7)}).catch(e => notify('Файл не найден', e.message));
   }
   browser.notifications.clear(id);
+});
+
+browser.downloads?.onChanged?.addListener(delta => {
+  if (delta.id !== holdId) return;
+  const state = delta.state?.current;
+  const paused = delta.paused?.current;
+  if (state === 'interrupted' || state === 'complete' || paused === true) {
+    const id = holdId;
+    holdId = null;
+    holdDismissed = true;
+    browser.downloads.cancel(id).catch(() => {});
+    browser.downloads.erase({id}).catch(() => {});
+  }
 });
 
 // Страница настроек ходит к помощнику через фон, чтобы порт был один.

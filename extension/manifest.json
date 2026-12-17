@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
   "name": "FoxGrab",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Скачивает видео, mp3 или обложку с текущей вкладки через yt-dlp одним кликом по кнопке.",
   "icons": {"48": "icons/video.svg", "96": "icons/video.svg"},
   "action": {"default_icon": "icons/video.svg", "default_title": "FoxGrab"},
   "background": {"scripts": ["common.js", "background.js"]},
   "options_ui": {"page": "options.html"},
-  "permissions": ["tabs", "menus", "nativeMessaging", "notifications", "storage"],
+  "permissions": ["tabs", "menus", "nativeMessaging", "notifications", "storage", "downloads"],
   "browser_specific_settings": {
     "gecko": {
       "id": "foxgrab@scorpionishe.ru",
