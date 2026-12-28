@@ -27,15 +27,15 @@
    ```sh
    brew install python yt-dlp ffmpeg deno
    ```
-2. Склонируй репозиторий и зарегистрируй локального Native Messaging помощника:
+2. Установи локального Native Messaging помощника (клонировать репозиторий не требуется):
    ```sh
-   gh repo clone scorpionishe/FoxGrab ~/Git/FoxGrab
-   ~/Git/FoxGrab/install.sh
+   curl -fsSL https://raw.githubusercontent.com/scorpionishe/FoxGrab/master/install.sh | bash
    ```
+   Скрипт копирует помощника в `~/Library/Application Support/FoxGrab/` и регистрирует его в Firefox. Из локальной копии репозитория можно запускать `./install.sh` напрямую.
 3. Скачай подписанный `.xpi` из [последнего релиза](https://github.com/scorpionishe/FoxGrab/releases/latest) и открой его в Firefox (`about:addons` → **Установить дополнение из файла…**).
 4. Проверь установку в `about:addons` → FoxGrab → **Настройки**: внизу должна отображаться карточка **Помощник работает** с версиями `yt-dlp`, `ffmpeg`, `deno` и `python`.
 
-Начиная с 1.4.3, расширение обновляется в Firefox автоматически (через `updates.json`). Для старых версий — открыть новый `.xpi` поверх старого. Обновление помощника — `git pull` в `~/Git/FoxGrab` (изменения подхватываются на следующей загрузке; повторный `./install.sh` нужен только при смене запускателя).
+Начиная с 1.4.3, расширение обновляется в Firefox автоматически (через `updates.json`). Для старых версий — открыть новый `.xpi` поверх старого. Обновление помощника — повторно запустить `install.sh` (через `curl` выше или `./install.sh` из репозитория; изменения подхватываются на следующей загрузке).
 
 ## Как пользоваться
 
@@ -63,6 +63,7 @@
 |---|---|
 | `~/Library/Caches/FoxGrab/` | Временные недокачанные файлы (брошенные дольше недели очищаются сами) |
 | `~/Library/Logs/FoxGrab/host.log` | Журнал помощника (ротация в `host.log.1` после 1 МБ) |
+| `~/Library/Application Support/FoxGrab/` | Установленные скрипты помощника (`foxgrab_host.sh` и `foxgrab_host.py`) |
 | `~/Library/Application Support/Mozilla/NativeMessagingHosts/foxgrab.json` | Регистрация помощника в Firefox (создаётся `install.sh`) |
 | Хранилище расширения Firefox | Папка назначения и режим по умолчанию |
 

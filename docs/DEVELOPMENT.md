@@ -15,7 +15,7 @@
 | `extension/tokens.css` | цвета и размеры (светлая и тёмная тема), подключается первым в панели и настройках |
 | `host/foxgrab_host.sh` | запускатель: ищет Python при каждом запуске (`python3` из brew → самый новый `python3.N` из brew → системный) |
 | `host/foxgrab_host.py` | помощник: запускает yt-dlp, разбирает его вывод, шлёт прогресс и результат |
-| `install.sh` | регистрирует помощника в Firefox (`~/Library/Application Support/Mozilla/NativeMessagingHosts/foxgrab.json`) |
+| `install.sh` | ставит помощника в `~/Library/Application Support/FoxGrab/` и регистрирует его в Firefox (`~/Library/Application Support/Mozilla/NativeMessagingHosts/foxgrab.json`); работает и без клона через `curl ... \| bash` |
 | `sign.sh` | lint и подпись на addons.mozilla.org |
 | `design/` | макеты редизайна 1.4, токены, план |
 
@@ -60,7 +60,7 @@
 4. Закоммитить, запушить, выпустить релиз: `gh release create v<версия> web-ext-artifacts/foxgrab-<версия>.xpi --title "FoxGrab <версия>" --notes "..."`.
 5. Поставить xpi из релиза на каждом маке (дальше версии с `update_url` будут обновляться сами).
 
-Правка только помощника переподписи не требует.
+Правка только помощника переподписи не требует — достаточно заново прогнать `./install.sh`, чтобы обновить копию в `~/Library/Application Support/FoxGrab/`.
 
 ## Проверка
 
