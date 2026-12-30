@@ -1,0 +1,72 @@
+name: Сообщить об ошибке
+description: Что-то в FoxGrab работает не так, как ожидалось
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за отчёт! Перед отправкой убедись, что установлена последняя версия FoxGrab и обновлён `yt-dlp` (`brew upgrade yt-dlp`).
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Что пошло не так
+      description: Краткое и понятное описание проблемы.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги воспроизведения
+      description: Как повторить проблему?
+      placeholder: |
+        1. Открыть страницу ...
+        2. Нажать кнопку FoxGrab (или выбрать режим ...)
+        3. Увидеть ошибку ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ожидаемое поведение
+      description: Что должно было произойти вместо этого?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Режим скачивания
+      options:
+        - Видео
+        - MP3
+        - Обложка
+        - Mixcloud
+        - Bandcamp
+        - Настройки / панель / установка
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Окружение
+      description: Укажи версии (статус помощника можно посмотреть в about:addons -> FoxGrab -> Настройки).
+      placeholder: |
+        - FoxGrab: 1.4.3
+        - Firefox:
+        - macOS:
+        - yt-dlp:
+        - ffmpeg:
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Журнал помощника
+      description: Фрагмент из ~/Library/Logs/FoxGrab/host.log за время ошибки (при необходимости удали личные пути/ссылки).
+      render: text

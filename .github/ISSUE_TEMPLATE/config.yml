@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Сообщить об уязвимости безопасности
+    url: https://github.com/scorpionishe/FoxGrab/blob/master/SECURITY.md
+    about: Не открывай публичный Issue для уязвимостей — инструкция в SECURITY.md

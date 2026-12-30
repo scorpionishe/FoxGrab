@@ -81,3 +81,7 @@
 Этапа сборки нет: исходники расширения лежат в `extension/`, помощник — в `host/foxgrab_host.py`. Для отладки без подписи открой `about:debugging#/runtime/this-firefox` → **Загрузить временное дополнение** → `extension/manifest.json`. Подпись релиза на AMO выполняется скриптом `./sign.sh` (нужны `WEB_EXT_API_KEY` и `WEB_EXT_API_SECRET`).
 
 Подробности устройства, протокола и подписи — в [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), макеты — в [design/README.md](design/README.md).
+
+## Лицензия
+
+Проект распространяется под лицензией [MIT](LICENSE).

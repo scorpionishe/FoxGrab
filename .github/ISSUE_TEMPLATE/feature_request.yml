@@ -1,0 +1,26 @@
+name: Предложить улучшение
+description: Новая функция, доработка интерфейса или поддержка сайта
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу это решает
+      description: Опиши сценарий использования или проблему, с которой сталкиваешься.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Предлагаемое решение
+      description: Как это должно работать?
+    validations:
+      required: true
+
+  - type: textarea
+    id: examples
+    attributes:
+      label: Примеры ссылок или контекст
+      description: Если запрос касается поддержки нового сайта, приложи пример публичной страницы, с которой работает yt-dlp.
